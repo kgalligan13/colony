@@ -8,7 +8,7 @@ export const DEFAULT_SHOPIFY: ShopifySettings = {
   domain: 'w7x0g3-pg.myshopify.com', multiplier: 2.3, floor: 1.8, ceilingUsd: 120, autoPricing: true,
   niche: DEFAULT_NICHE, tagAllowlist: ['steam-brush', 'pet-grooming', 'cat-grooming', 'dog-grooming', 'deshedding'], feePct: 3, feeFixedUsd: 0.3, connectedAt: null,
 };
-export const DEFAULT_SETTINGS: Settings = { mode: 'practice', capUsd: 5, model: 'claude-opus-5-5', effort: 'medium', runTime: '09:00', shopify: DEFAULT_SHOPIFY };
+export const DEFAULT_SETTINGS: Settings = { etsyEnabled: false, mode: 'practice', capUsd: 5, model: 'claude-opus-5-5', effort: 'medium', runTime: '09:00', shopify: DEFAULT_SHOPIFY };
 
 export function getSettings(repo: Repo): Settings {
   const raw = repo.getSetting('settings');

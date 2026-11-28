@@ -13,7 +13,7 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 let state: UiState = initialState();
 let selected: AgentId = 'hub';
 let typing = false;
-let store: StoreId = 'etsy';
+let store: StoreId = 'shopify';
 let tab: Tab = 'approvals';
 
 const studio: Studio = withFallback(

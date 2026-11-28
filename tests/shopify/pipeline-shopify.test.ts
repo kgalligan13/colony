@@ -43,7 +43,7 @@ beforeEach(() => {
 
 function setup(now: Date, shopifyOver: Record<string, any> = {}) {
   const repo = new Repo(openDb(':memory:'));
-  setSettings(repo, { shopify: { ...DEFAULT_SHOPIFY, connectedAt: '2026-11-28T00:00:00.000Z' } });
+  setSettings(repo, { etsyEnabled: true, shopify: { ...DEFAULT_SHOPIFY, connectedAt: '2026-11-28T00:00:00.000Z' } });
   const bus = new EventBus(repo);
   const events: BusEvent[] = []; bus.on(e => events.push(e));
   const shopify: any = { shopName: async () => 'PawsEase', productsToClean: async () => [product], allProducts: async () => [product], getProduct: async () => product, setPrices: async () => {}, ...shopifyOver };
@@ -135,4 +135,13 @@ test('a send-back note survives when revising fails', async () => {
   shop.proposeCleanup.mockRejectedValueOnce(new Error('model output was invalid'));
   await runPipeline(deps);
   expect(repo.getProposal(id)).toMatchObject({ status: 'sent_back', note: 'mention cats' });
+});
+
+test('with Etsy switched off, a run does only the Shopify work', async () => {
+  const { deps, repo } = setup(TUESDAY);
+  setSettings(repo, { etsyEnabled: false });
+  await runPipeline(deps);
+  expect(etsy.scout).not.toHaveBeenCalled();
+  expect(repo.listDrafts('pending')).toHaveLength(0);
+  expect(repo.listProposals('pending').length).toBeGreaterThan(0);
 });

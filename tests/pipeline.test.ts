@@ -1,6 +1,7 @@
 import { test, expect, vi, beforeEach } from 'vitest';
 import { openDb } from '../server/db';
 import { Repo } from '../server/repo';
+import { setSettings } from '../server/settings';
 import { EventBus } from '../server/events';
 import { runPipeline, recoverStaleRuns, RunInProgressError } from '../server/pipeline';
 import { CapReachedError } from '../server/llm/budget';
@@ -28,6 +29,7 @@ beforeEach(() => {
 
 function setup(llmQueue: any[] = []) {
   const repo = new Repo(openDb(':memory:'));
+  setSettings(repo, { etsyEnabled: true });
   const bus = new EventBus(repo);
   const events: BusEvent[] = []; bus.on(e => events.push(e));
   const { llm } = fakeLlm(llmQueue);
@@ -100,6 +102,7 @@ test('sent-back drafts are revised before Scout runs', async () => {
 
 test('recoverStaleRuns marks open runs failed', () => {
   const repo = new Repo(openDb(':memory:'));
+  setSettings(repo, { etsyEnabled: true });
   const id = repo.startRun();
   expect(recoverStaleRuns(repo)).toBe(1);
   expect(repo.getRun(id)).toMatchObject({ status: 'failed', reason: 'server restarted' });

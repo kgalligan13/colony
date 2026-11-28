@@ -86,6 +86,10 @@ The agents also look after your Shopify store (built for a CJ Dropshipping store
 
 Agents never claim health benefits, invent reviews, or add fake urgency or discounts in anything they write.
 
+## Turning Etsy off
+
+If you're only using Shopify for now, leave **Settings → Etsy → Make Etsy printables in the daily run** off (it is off by default). The daily run then does only Shopify work, so no AI budget goes on printables. You can still chat with every agent.
+
 ## Spending
 
 Every AI call is checked against a daily limit ($5 by default). When the limit is reached the run stops and the agents tell you so. Today's spend shows at the top of the screen. In Settings you can change the limit, or switch to a cheaper model (Sonnet or Haiku). Cheaper models can lower quality.

@@ -25,7 +25,7 @@ const shopify = fake ? (await import('./shopify/fake')).createFakeShopify()
 const llm: Llm = fake ? (await import('./llm/fake')).createFakeLlm() : createLlm({ repo, bus, dataDir: paths.dataDir });
 
 async function run(opts: RunOpts = {}) {
-  if ((opts.steps ?? ['etsy']).includes('etsy') && getSettings(repo).mode === 'live') {
+  if ((opts.steps ?? ['etsy']).includes('etsy') && getSettings(repo).etsyEnabled && getSettings(repo).mode === 'live') {
     const etsy = etsyFromSecrets(paths.dataDir);
     if (etsy) {
       try {

@@ -8,7 +8,7 @@ export type DraftStatus = 'pending' | 'approved' | 'sent_back' | 'exported' | 'p
 
 export const DEFAULT_NICHE = 'pet grooming products for cats and dogs, led by a steam grooming brush';
 export interface ShopifySettings { domain: string; niche: string; multiplier: number; floor: number; ceilingUsd: number; autoPricing: boolean; tagAllowlist: string[]; feePct: number; feeFixedUsd: number; connectedAt: string | null }
-export interface Settings { mode: Mode; capUsd: number; model: string; effort: Effort; runTime: string; shopify: ShopifySettings }
+export interface Settings { etsyEnabled: boolean; mode: Mode; capUsd: number; model: string; effort: Effort; runTime: string; shopify: ShopifySettings }
 export type ProposalKind = 'cleanup' | 'draft' | 'price';
 export interface ShopifyProposal { id: number; kind: ProposalKind; productGid: string; productTitle: string; before: unknown; after: unknown; status: 'pending' | 'approved' | 'sent_back' | 'failed' | 'dismissed'; note: string | null; error: string | null }
 export interface PriceChange { id: number; productGid: string; variantGid: string; oldPrice: string; newPrice: string; reason: string; at: string; undone: boolean }

@@ -14,6 +14,7 @@ import { systemPrompt } from './agents/prompts';
 import type { ProductSpec } from './products/spec';
 import { BrowserMissingError } from './products/render';
 import type { ShopifyApi } from './shopify/client';
+import { getSettings } from './settings';
 import { shopifyCleanup, weeklyJobs, isShopifyDown, isFatal } from './shopify/run';
 
 export class RunInProgressError extends Error { constructor() { super('A run is already going'); this.name = 'RunInProgressError'; } }
@@ -32,7 +33,9 @@ export function recoverStaleRuns(repo: Repo): number { return repo.failRunningRu
 const fatal = (e: unknown) => e instanceof CapReachedError || e instanceof MissingKeyError || e instanceof BadKeyError || e instanceof BrowserMissingError;
 
 export async function runPipeline(deps: PipelineDeps, opts: RunOpts = {}): Promise<{ runId: number; drafts: number[] }> {
-  const steps = opts.steps ?? ['cleanup', 'weekly', 'etsy'];
+  // The Etsy step only runs when Etsy is switched on in Settings (it costs AI budget even in practice mode).
+  const etsyOn = getSettings(deps.repo).etsyEnabled;
+  const steps = (opts.steps ?? ['cleanup', 'weekly', 'etsy']).filter(x => x !== 'etsy' || etsyOn);
   if (active || deps.repo.runningRun()) throw new RunInProgressError();
   active = true;
   const { llm, repo, bus } = deps;

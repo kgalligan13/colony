@@ -24,6 +24,7 @@ export function fillSettings(s: UiState) {
   $<HTMLInputElement>('shopify-floor').value = String(sh.floor);
   $<HTMLInputElement>('shopify-ceiling').value = String(sh.ceilingUsd);
   $<HTMLInputElement>('shopify-auto').checked = sh.autoPricing;
+  $<HTMLInputElement>('etsy-toggle').checked = s.settings.etsyEnabled;
   const live = $<HTMLInputElement>('live-toggle'); live.checked = s.settings.mode === 'live'; live.disabled = !s.etsyConnected;
 }
 
@@ -41,6 +42,7 @@ export function wireSettings(refresh: () => Promise<void>) {
     keystring: $<HTMLInputElement>('etsy-key').value.trim(), sharedSecret: $<HTMLInputElement>('etsy-secret').value.trim(),
     shopId: Number($<HTMLInputElement>('etsy-shop').value), taxonomyId: Number($<HTMLInputElement>('etsy-tax').value) || undefined,
   }), 'Etsy details saved');
+  $<HTMLInputElement>('etsy-toggle').onchange = e => guard(() => api.saveSettings({ etsyEnabled: (e.target as HTMLInputElement).checked }), (e.target as HTMLInputElement).checked ? 'Etsy work switched on' : 'Etsy work switched off')();
   $<HTMLInputElement>('live-toggle').onchange = e => guard(() => api.saveSettings({ mode: (e.target as HTMLInputElement).checked ? 'live' : 'practice' }), 'Mode changed')();
   $<HTMLInputElement>('csv-input').onchange = async e => {
     const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return;

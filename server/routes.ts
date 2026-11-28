@@ -57,6 +57,7 @@ const ShopifyPatch = z.object({
 }).partial().strict();
 
 const SettingsPatch = z.object({
+  etsyEnabled: z.boolean(),
   mode: z.enum(['practice', 'live']),
   capUsd: z.number().min(0.5).max(50),
   model: z.string().refine(m => m in PRICES, 'Unknown model'),
