@@ -1,7 +1,8 @@
 import type { AgentId, BusEvent } from '../server/types';
 import { initialState, reduce, type UiAction, type UiState } from './state';
 import { api, connectEvents } from './api';
-import { createStudio } from './scene/studio';
+import { createStudio, type Studio } from './scene/studio';
+import { withFallback } from './scene/fallback';
 import { renderActivity, renderApprovals, renderHeader, toast } from './ui/panels';
 import { renderChat, send } from './ui/chat';
 import { fillSettings, wireSettings } from './ui/settings';
@@ -12,7 +13,15 @@ let state: UiState = initialState();
 let selected: AgentId = 'hub';
 let typing = false;
 
-const studio = createStudio($('stage'), $('bubble'), id => { selected = id; studio.select(id); render(); });
+const studio: Studio = withFallback(
+  () => createStudio($('stage'), $('bubble'), id => { selected = id; studio.select(id); render(); }),
+  () => {
+    const note = document.createElement('div'); note.className = 'no3d';
+    note.textContent = 'This browser can\u2019t show the 3D room (WebGL is off or unsupported). Everything else works: chat, approvals and runs are on the right.';
+    $('stage').append(note);
+    return { setAgent() {}, handoff() {}, say() {}, select() {} };
+  },
+);
 studio.select(selected);
 
 function render() {
