@@ -45,12 +45,26 @@ export function createLlm(deps: { repo: Repo; bus: EventBus; dataDir: string; cl
   }
 
   function record(agent: AgentId, settingsModel: string, m: { model: string; usage: any }) {
-    const model = PRICES[m.model] ? m.model : settingsModel; // a fallback model with no price entry is billed as an estimate
-    const usd = usageToUsd(model, m.usage);
-    repo.addCost({ agent, model: m.model, inputTokens: m.usage.input_tokens, outputTokens: m.usage.output_tokens,
-      cacheReadTokens: m.usage.cache_read_input_tokens ?? 0, cacheWriteTokens: m.usage.cache_creation_input_tokens ?? 0, usd });
+    const priced = (model: string) => (PRICES[model] ? model : settingsModel); // unknown fallback model: estimate
+    const u = m.usage;
+    // When a fallback ran, each attempt is billed; usage.iterations holds the per-attempt amounts.
+    const parts: { model: string; usage: any }[] = Array.isArray(u.iterations) && u.iterations.length
+      ? u.iterations.map((it: any) => ({ model: it.model ?? m.model, usage: it }))
+      : [{ model: m.model, usage: { ...u, server_tool_use: null } }];
+    let usd = parts.reduce((sum, p) => sum + usageToUsd(priced(p.model), { ...p.usage, server_tool_use: null }), 0);
+    usd += usageToUsd(priced(m.model), { input_tokens: 0, output_tokens: 0, server_tool_use: u.server_tool_use });
+    const tok = (k: string) => parts.reduce((s2, p) => s2 + (p.usage[k] ?? 0), 0);
+    repo.addCost({ agent, model: m.model, inputTokens: tok('input_tokens'), outputTokens: tok('output_tokens'),
+      cacheReadTokens: tok('cache_read_input_tokens'), cacheWriteTokens: tok('cache_creation_input_tokens'), usd });
     const settings = getSettings(repo);
     bus.emit({ type: 'cost', todayUsd: todaySpendUsd(repo), capUsd: settings.capUsd });
+  }
+
+  /** Never ask for more output than the rest of today's budget can pay for (at least 1024 tokens). */
+  function affordableMaxTokens(requested: number, model: string, capUsd: number): number {
+    const left = Math.max(0, capUsd - todaySpendUsd(repo));
+    const perToken = (PRICES[model]?.out ?? PRICES['claude-opus-5-5'].out) / 1_000_000;
+    return Math.max(1024, Math.min(requested, Math.floor(left / perToken)));
   }
 
   async function run<T>(o: RunOpts<T>): Promise<{ text: string; parsed: T | undefined }> {
@@ -69,7 +83,7 @@ export function createLlm(deps: { repo: Repo; bus: EventBus; dataDir: string; cl
       assertUnderCap(repo, settings);
       const params: any = {
         model: settings.model,
-        max_tokens: o.maxTokens ?? 32000,
+        max_tokens: affordableMaxTokens(o.maxTokens ?? 32000, settings.model, settings.capUsd),
         system: o.system,
         messages,
         output_config: { effort: settings.effort, ...(o.schema ? { format: zodOutputFormat(o.schema as any) } : {}) },

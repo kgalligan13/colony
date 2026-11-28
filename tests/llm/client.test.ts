@@ -109,3 +109,22 @@ test('an authentication error becomes BadKeyError', async () => {
   const { llm } = setup([err]);
   await expect(llm.run(base)).rejects.toThrow(BadKeyError);
 });
+
+test('when a fallback ran, every attempt is billed', async () => {
+  const usage: any = { input_tokens: 1000, output_tokens: 500, iterations: [
+    { type: 'message', model: 'claude-opus-5-5', input_tokens: 1000, output_tokens: 200 },
+    { type: 'fallback_message', model: 'claude-opus-4-8', input_tokens: 1000, output_tokens: 500 },
+  ] };
+  const { llm, repo } = setup([msg([text('ok')], 'end_turn', usage)]);
+  await llm.run(base);
+  // 1000*4/M + 200*20/M = 0.008 ; 1000*5/M + 500*25/M = 0.0175
+  expect(repo.costsSince('2000-01-01')).toBeCloseTo(0.0255);
+});
+
+test('max_tokens shrinks to what the remaining budget can pay for', async () => {
+  const { llm, repo, calls } = setup([msg([text('ok')])]);
+  repo.addCost({ agent: 'scout', model: 'claude-opus-5-5', inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, usd: 2.9 });
+  await llm.run(base);
+  expect(calls[0].max_tokens).toBeLessThanOrEqual(5000); // $0.10 left at $20 per million output tokens
+  expect(calls[0].max_tokens).toBeGreaterThanOrEqual(1024);
+});
