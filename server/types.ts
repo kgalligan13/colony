@@ -25,7 +25,7 @@ export type BusEvent =
   | { type: 'handoff'; from: AgentId; to: AgentId; summary: string }
   | { type: 'draft_ready'; draftId: number }
   | { type: 'draft_resolved'; draftId: number; decision: 'approved' | 'sent_back'; store?: StoreId }
-  | { type: 'chat'; agent: AgentId; role: 'user' | 'agent'; text: string }
+  | { type: 'chat'; agent: AgentId; role: 'user' | 'agent'; text: string; store?: StoreId }
   | { type: 'cost'; todayUsd: number; capUsd: number }
   | { type: 'log'; text: string }
   | { type: 'run'; state: 'started' | 'finished' | 'stopped' | 'failed'; reason?: string };

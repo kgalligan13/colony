@@ -21,8 +21,8 @@ test('a reply is stored and both messages are emitted', async () => {
   expect(await chatWithAgent(deps, 'scout', "what's trending?")).toBe('Planners are trending.');
   expect(repo.recentChats('scout', 10)).toEqual([{ role: 'user', text: "what's trending?" }, { role: 'agent', text: 'Planners are trending.' }]);
   expect(events.filter(e => e.type === 'chat')).toEqual([
-    { type: 'chat', agent: 'scout', role: 'user', text: "what's trending?" },
-    { type: 'chat', agent: 'scout', role: 'agent', text: 'Planners are trending.' },
+    { type: 'chat', agent: 'scout', role: 'user', text: "what's trending?", store: 'etsy' },
+    { type: 'chat', agent: 'scout', role: 'agent', text: 'Planners are trending.', store: 'etsy' },
   ]);
 });
 
@@ -65,4 +65,40 @@ test('chat tools never include publishing or starting runs', async () => {
   const { deps, calls } = setup(async () => ({ text: 'ok', parsed: undefined }));
   await chatWithAgent(deps, 'hub', 'hi');
   expect(calls[0].tools!.map((t: any) => t.name).sort()).toEqual(['recent_drafts', 'save_instruction', 'shop_summary']);
+});
+
+const shopifyFake = (): any => ({
+  shopName: async () => 'PawsEase',
+  storeInfo: async () => ({ policies: [{ title: 'Refund policy', body: '30 days' }], pages: [], shippingRates: ['Standard Shipping: $5.99'] }),
+  findOrder: async () => ({ name: '#1001', createdAt: '2026-11-20', totalUsd: 30, lines: [], fulfillmentStatus: 'FULFILLED', tracking: [{ company: 'USPS', number: '94', url: 'u' }], shippingAddress: '1 Home St' }),
+  allProducts: async () => [{ id: 'p', title: 'Bed', handle: 'bed', status: 'ACTIVE', variants: [{ price: '39.99' }], imageUrls: ['https://cdn.shopify.com/a.jpg'] }],
+});
+
+test('chat history and instructions do not leak between stores', async () => {
+  const { deps, repo, calls } = setup(async () => ({ text: 'ok', parsed: undefined }));
+  repo.addChat('scout', 'user', 'etsy question'); repo.addChat('scout', 'agent', 'etsy answer');
+  await chatWithAgent({ ...deps, shopify: shopifyFake() }, 'scout', 'dog question', 'shopify');
+  expect(JSON.stringify(calls[0].messages)).not.toContain('etsy question');
+  expect(calls[0].system).toContain('PawsEase');
+  expect(repo.recentChats('scout', 10, 'shopify').map(c => c.text)).toEqual(['dog question', 'ok']);
+  expect(repo.recentChats('scout', 10).map(c => c.text)).toEqual(['etsy question', 'etsy answer']);
+});
+
+test('support works on Shopify with policy and order tools, and order lookups hide personal details', async () => {
+  let orderResult = '';
+  const { deps, events, calls } = setup(async o => {
+    orderResult = await (o.tools!.find((t: any) => t.name === 'find_order') as any).run({ orderNumber: '1001' });
+    return { text: 'Your order shipped.', parsed: undefined };
+  });
+  await chatWithAgent({ ...deps, shopify: shopifyFake() }, 'support', 'Where is order 1001?');
+  expect(calls[0].tools!.map((t: any) => t.name).sort()).toEqual(['find_order', 'save_instruction', 'store_policies']);
+  expect(orderResult).toContain('USPS');
+  expect(orderResult).not.toContain('Home St');
+  expect(events.find(e => e.type === 'chat')).toMatchObject({ agent: 'support', store: 'shopify' });
+});
+
+test('marketer gets the product list tool', async () => {
+  const { deps, calls } = setup(async () => ({ text: 'ok', parsed: undefined }));
+  await chatWithAgent({ ...deps, shopify: shopifyFake() }, 'marketer', 'make 3 pins for the bed');
+  expect(calls[0].tools!.map((t: any) => t.name).sort()).toEqual(['save_instruction', 'shop_products']);
 });

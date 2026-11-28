@@ -1,4 +1,5 @@
-import { test, expect, afterEach } from 'vitest';
+import { test, expect, afterEach, describe } from 'vitest';
+import { getSettings } from '../server/settings';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -176,4 +177,72 @@ test('another website cannot open the live event stream', async () => {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { origin: 'https://evil.example' });
   const status = await new Promise<number>(r => { ws.on('unexpected-response', (_q, res) => r(res.statusCode!)); ws.on('open', () => r(101)); });
   expect(status).toBe(403);
+});
+
+describe('shopify routes', () => {
+  const shopify = (over: any = {}): any => ({ shopName: async () => 'PawsEase', getProduct: async () => null, setPrices: async () => {}, ...over });
+  const post = (app: FastifyInstance, url: string, payload: any = {}) => app.inject({ method: 'POST', url, payload });
+
+  test('saving the token marks the store connected and never returns it', async () => {
+    const { app, repo } = setup({ shopify: shopify() });
+    expect((await app.inject({ method: 'PUT', url: '/api/secrets/shopify', payload: { token: 'shpat_SECRETTOKEN' } })).statusCode).toBe(204);
+    const s = await app.inject({ method: 'GET', url: '/api/state' });
+    expect(s.json().shopifyConnected).toBe(true);
+    expect(s.body).not.toContain('SECRETTOKEN');
+    expect(getSettings(repo).shopify.connectedAt).not.toBeNull();
+  });
+
+  test('test connection returns the shop name or the error', async () => {
+    expect((await post(setup({ shopify: shopify() }).app, '/api/shopify/test')).json()).toEqual({ shopName: 'PawsEase' });
+    const bad = await post(setup({ shopify: shopify({ shopName: async () => { throw new Error('Shopify rejected the access token'); } }) }).app, '/api/shopify/test');
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json().error).toBe('Shopify rejected the access token');
+  });
+
+  test('approving a proposal for a deleted product returns the clear error', async () => {
+    const { app, repo } = setup({ shopify: shopify() });
+    const id = repo.insertProposal({ kind: 'cleanup', productGid: 'gid://p/1', productTitle: 'Bed', before: { options: [] }, after: {} });
+    const r = await post(app, `/api/shopify/proposals/${id}/approve`);
+    expect(r.statusCode).toBe(400);
+    expect(r.json().error).toBe('This product no longer exists in Shopify');
+    expect((await app.inject({ method: 'GET', url: '/api/shopify/proposals' })).json()).toHaveLength(1);
+  });
+
+  test('shopify settings are validated', async () => {
+    const { app } = setup({ shopify: shopify() });
+    const r = await app.inject({ method: 'PUT', url: '/api/settings', payload: { shopify: { floor: 2.5, multiplier: 2.0 } } });
+    expect(r.statusCode).toBe(400);
+    const ok = await app.inject({ method: 'PUT', url: '/api/settings', payload: { shopify: { multiplier: 2.5, autoPricing: false } } });
+    expect(ok.json().shopify).toMatchObject({ multiplier: 2.5, floor: 1.8, autoPricing: false });
+  });
+
+  test('weekly and check runs pass their steps and refuse while running', async () => {
+    const seen: any[] = [];
+    const { app, setRunning } = setup({ shopify: shopify(), run: async (o?: any) => { seen.push(o); } });
+    await app.inject({ method: 'PUT', url: '/api/secrets/anthropic', payload: { key: 'sk-ant-x' } });
+    expect((await post(app, '/api/weekly/run')).statusCode).toBe(202);
+    expect((await post(app, '/api/shopify/check')).statusCode).toBe(202);
+    expect(seen).toEqual([{ steps: ['weekly'], forceWeekly: true }, { steps: ['cleanup'] }]);
+    setRunning(true);
+    expect((await post(app, '/api/weekly/run')).statusCode).toBe(409);
+  });
+
+  test('marketing items can be listed and marked posted; price changes can be undone', async () => {
+    const calls: any[] = [];
+    const { app, repo } = setup({ shopify: shopify({ setPrices: async (...a: any[]) => { calls.push(a); } }) });
+    repo.insertContentItems('2026-W49', [{ kind: 'pin', payload: { title: 'T' } }]);
+    const items = (await app.inject({ method: 'GET', url: '/api/marketing' })).json();
+    expect(items.week).toBe('2026-W49');
+    await post(app, `/api/marketing/${items.items[0].id}/posted`);
+    expect(repo.listContentItems()[0].posted).toBe(true);
+    const pc = repo.addPriceChange({ productGid: 'p', variantGid: 'v', oldPrice: '20.00', newPrice: '22.00', reason: 'r' });
+    expect((await post(app, `/api/shopify/price-changes/${pc}/undo`)).statusCode).toBe(200);
+    expect(calls[0]).toEqual(['p', [{ variantId: 'v', price: '20.00' }]]);
+  });
+
+  test('chat passes the store through', async () => {
+    const { app } = setup({ shopify: shopify(), llm: { run: async (o: any) => ({ text: o.system.includes('PawsEase') ? 'shopify' : 'etsy', parsed: undefined }) } as any });
+    expect((await post(app, '/api/chat', { agent: 'scout', text: 'hi', store: 'shopify' })).json()).toEqual({ reply: 'shopify' });
+    expect((await post(app, '/api/chat', { agent: 'scout', text: 'hi' })).json()).toEqual({ reply: 'etsy' });
+  });
 });
