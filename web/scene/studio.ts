@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { AGENT_IDS, type AgentId, type AgentStatus } from '../../server/types';
 import { AgentScreen, LOOKS, makeBot, mat, mesh, type Bot } from './bots';
+import { addCharm } from './charm';
 
 /** The "Cozy studio" control room: four desks around the Coordinator, packets flying along hand-offs. */
 export interface Studio {
@@ -9,6 +10,8 @@ export interface Studio {
   handoff(from: AgentId, to: AgentId): void;
   say(id: AgentId, text: string): void;
   select(id: AgentId): void;
+  /** Everyone does a happy hop (a run finished). */
+  celebrate(): void;
 }
 
 const HUB = new THREE.Vector3(0, 0, 0.6);
@@ -17,7 +20,7 @@ const R = 4.1;
 const stationPos = (i: number) => { const a = (160 - i * 28) * Math.PI / 180; return new THREE.Vector3(R * Math.cos(a), 0, 0.9 - R * Math.sin(a)); };
 const POS: Record<AgentId, THREE.Vector3> = { scout: stationPos(0), maker: stationPos(1), lister: stationPos(2), analyst: stationPos(3), marketer: stationPos(4), support: stationPos(5), hub: HUB.clone() };
 
-interface Station { g: THREE.Group; ring: THREE.Mesh; screen: AgentScreen; screenHolder: THREE.Object3D; bot?: Bot; orb?: THREE.Mesh; status: AgentStatus; task: string; phase: number }
+interface Station { g: THREE.Group; ring: THREE.Mesh; screen: AgentScreen; screenHolder: THREE.Object3D; bot?: Bot; orb?: THREE.Mesh; status: AgentStatus; task: string; phase: number; doze?: THREE.Sprite }
 
 export function createStudio(stage: HTMLElement, bubble: HTMLElement, onSelect: (id: AgentId) => void): Studio {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -90,6 +93,19 @@ export function createStudio(stage: HTMLElement, bubble: HTMLElement, onSelect: 
     screen.draw('idle', 'All caught up');
   }
 
+  // Pets, window, lights, art and a clock.
+  const charm = addCharm(scene, AGENT_IDS.filter(a => a !== 'hub').map((id, i) => ({ id, angle: (160 - i * 28) * Math.PI / 180 })), reduce);
+  // A small "z" over each dozing robot.
+  const zCanvas = document.createElement('canvas'); zCanvas.width = zCanvas.height = 64;
+  { const c = zCanvas.getContext('2d')!; c.fillStyle = '#6a5a4c'; c.font = 'bold 46px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('z', 32, 34); }
+  const zMap = new THREE.CanvasTexture(zCanvas); zMap.colorSpace = THREE.SRGBColorSpace;
+  for (const id of AGENT_IDS) if (stations[id].bot) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: zMap, transparent: true, depthWrite: false, opacity: 0 })); s.scale.setScalar(0.2); scene.add(s); stations[id].doze = s;
+  }
+  const wave = { id: null as AgentId | null, until: 0 };
+  let hopUntil = 0;
+  const confetti: { m: THREE.Mesh; v: THREE.Vector3; life: number }[] = [];
+
   // Dashed paths along the pipeline
   const anchor = (id: AgentId) => { const p = POS[id].clone(); p.y += id === 'hub' ? 1.5 : 1.3; return p; };
   const curvePoint = (from: AgentId, to: AgentId, t: number) => {
@@ -147,16 +163,28 @@ export function createStudio(stage: HTMLElement, bubble: HTMLElement, onSelect: 
       s.ring.scale.setScalar(id === selected ? 1.18 : 1);
       if (s.bot) {
         const b = s.bot;
-        b.g.position.y = Math.abs(Math.sin(t * (busy ? 6 : 2) * M + s.phase)) * (busy ? 0.05 : 0.02);
+        const waving = wave.id === id && t < wave.until, patting = charm.visiting === id && !busy && !talking;
+        const dozing = s.status === 'idle' && id !== selected && !talking && !waving && !patting;
+        const hop = t < hopUntil ? Math.abs(Math.sin((hopUntil - t) * 7 + s.phase)) * 0.35 : 0;
+        b.g.position.y = hop + Math.abs(Math.sin(t * (busy ? 6 : 2) * M + s.phase)) * (busy ? 0.05 : dozing ? 0.005 : 0.02);
         b.head.rotation.x = busy && !talking ? 0.25 + Math.sin(t * 5 * M) * 0.06 : Math.sin(t * 0.7 * M + s.phase) * 0.05;
         b.head.rotation.y = talking ? 0 : busy ? Math.sin(t * 1.8 * M) * 0.25 : Math.sin(t * 0.4 * M + s.phase) * 0.3;
         b.head.rotation.z = talking ? Math.sin(t * 9 * M) * 0.07 : 0;
         (b.tip.material as THREE.MeshBasicMaterial).color.setHex(busy || talking ? 0xffffff : LOOKS[id].color);
         const typ = Math.sin(t * 14 * M + s.phase) * 0.12, sway = Math.sin(t * 1.2 * M + s.phase) * 0.07;
-        b.armL.rotation.x = talking ? -0.5 + Math.sin(t * 6 * M) * 0.25 : busy ? -1.25 + typ : sway;
-        b.armR.rotation.x = talking ? -0.2 : busy ? -1.25 - typ : -sway;
+        b.armL.rotation.x = hop ? -2.6 : talking ? -0.5 + Math.sin(t * 6 * M) * 0.25 : busy ? -1.25 + typ : sway;
+        b.armR.rotation.x = hop ? -2.6 : waving ? -2.7 : patting ? -1.1 + Math.sin(t * 5 * M) * 0.25 : talking ? -0.2 : busy ? -1.25 - typ : -sway;
+        b.armR.rotation.z = waving ? Math.sin(t * 14) * 0.45 : 0;
+        if (patting) { b.head.rotation.x = 0.35; b.head.rotation.y = 0; }
+        if (dozing) { b.head.rotation.x = 0.28 + Math.sin(t * 0.8 * M + s.phase) * 0.08; b.head.rotation.y = 0; }
         if (t > b.nextBlink) { b.blinkStart = t; b.nextBlink = t + 2.5 + Math.random() * 3; }
-        const ey = t - b.blinkStart < 0.13 ? 0.12 : 1; b.eyes[0].scale.y = b.eyes[1].scale.y = ey;
+        const ey = dozing ? 0.18 : t - b.blinkStart < 0.13 ? 0.12 : 1; b.eyes[0].scale.y = b.eyes[1].scale.y = ey;
+        if (s.doze) {
+          const k = (t * 0.3 * M + s.phase) % 1;
+          b.head.getWorldPosition(v);
+          s.doze.position.set(v.x + 0.2 + k * 0.2, v.y + 0.35 + k * 0.5, v.z);
+          (s.doze.material as THREE.SpriteMaterial).opacity = dozing ? Math.sin(k * Math.PI) * 0.7 : 0;
+        }
       }
       if (s.orb) {
         s.orb.position.y = 1.5 + Math.sin(t * 1.4 * M) * 0.08;
@@ -170,6 +198,11 @@ export function createStudio(stage: HTMLElement, bubble: HTMLElement, onSelect: 
       const p = packets[i]; p.t += dt * 0.6;
       if (p.t >= 1) { scene.remove(p.m); packets.splice(i, 1); continue; }
       p.m.position.copy(curvePoint(p.from, p.to, p.t)); p.m.rotation.y += dt * 3; p.m.rotation.x += dt * 2;
+    }
+    charm.update(t, dt);
+    for (let i = confetti.length - 1; i >= 0; i--) {
+      const c = confetti[i]; c.life -= dt; c.v.y -= dt * 4; c.m.position.addScaledVector(c.v, dt); c.m.rotation.x += dt * 6; c.m.rotation.z += dt * 4;
+      if (c.life <= 0 || c.m.position.y < 0) { scene.remove(c.m); confetti.splice(i, 1); }
     }
     controls.update();
     const ts = talk.id ? stations[talk.id] : null;
@@ -189,6 +222,17 @@ export function createStudio(stage: HTMLElement, bubble: HTMLElement, onSelect: 
       scene.add(m); packets.push({ m, from, to, t: 0 });
     },
     say(id, text) { bubble.textContent = text.length > 110 ? `${text.slice(0, 108)}…` : text; talk.id = id; talk.until = clock.elapsedTime + 6; },
-    select(id) { selected = id; },
+    select(id) { selected = id; wave.id = id; wave.until = clock.elapsedTime + 1.6; },
+    celebrate() {
+      hopUntil = clock.elapsedTime + 1.5;
+      if (reduce) return;
+      const colors = [0xff7a8a, 0xf3b443, 0x5ab8f0, 0x78d68a, 0xc08af0, 0x3fc1b0];
+      for (let i = 0; i < 60; i++) {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.05), new THREE.MeshBasicMaterial({ color: colors[i % colors.length], side: THREE.DoubleSide }));
+        m.position.set(HUB.x, 1.6, HUB.z); scene.add(m);
+        const a = Math.random() * Math.PI * 2, sp = 1.5 + Math.random() * 2;
+        confetti.push({ m, v: new THREE.Vector3(Math.cos(a) * sp, 3 + Math.random() * 2, Math.sin(a) * sp), life: 3 });
+      }
+    },
   };
 }

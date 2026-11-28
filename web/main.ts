@@ -22,7 +22,7 @@ const studio: Studio = withFallback(
     const note = document.createElement('div'); note.className = 'no3d';
     note.textContent = 'This browser can\u2019t show the 3D room (WebGL is off or unsupported). Everything else works: chat, approvals and runs are on the right.';
     $('stage').append(note);
-    return { setAgent() {}, handoff() {}, say() {}, select() {} };
+    return { setAgent() {}, handoff() {}, say() {}, select() {}, celebrate() {} };
   },
 );
 studio.select(selected);
@@ -55,6 +55,7 @@ function onEvent(e: BusEvent) {
   if (e.type === 'chat' && e.role === 'agent') { studio.say(e.agent, e.text); if (e.agent === selected) typing = false; }
   if (e.type === 'run' && e.state !== 'started') {
     toast(e.state === 'finished' ? 'Run finished' : (e.reason ?? 'Run stopped'));
+    if (e.state === 'finished') studio.celebrate();
     if (tab === 'marketing') renderMarketing(); else if (tab === 'reports') renderReports();
   }
 }

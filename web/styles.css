@@ -118,3 +118,8 @@ code { font-family: var(--f-mono); font-size: 11.5px; overflow-wrap: anywhere }
 .suggestions { margin: 0; padding-left: 18px; font-size: 13px }
 .idea a { color: var(--accent) }
 .price-row { font-size: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap }
+
+.brand { display: flex; align-items: center; gap: 10px }
+.brand .paw { width: 1.05em; height: 1.05em; fill: var(--accent); transform: rotate(-12deg); flex: none }
+.brand .sub { font-family: inherit; font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-left: 4px; align-self: flex-end; padding-bottom: .35em }
+@media (max-width: 560px) { .brand .sub { display: none } }
