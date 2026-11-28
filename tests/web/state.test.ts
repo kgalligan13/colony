@@ -22,7 +22,7 @@ test('draft_resolved removes the draft', () => {
 test('chat appends to that agent\'s thread', () => {
   let s = reduce(s0(), { type: 'chat', agent: 'scout', role: 'user', text: 'hi' });
   s = reduce(s, { type: 'chat', agent: 'scout', role: 'agent', text: 'hello' });
-  expect(s.chats.scout).toEqual([{ role: 'user', text: 'hi' }, { role: 'agent', text: 'hello' }]);
+  expect(s.chats.scout).toEqual([{ role: 'user', text: 'hi', store: 'etsy' }, { role: 'agent', text: 'hello', store: 'etsy' }]);
   expect(s.chats.maker).toEqual([]);
 });
 
@@ -55,4 +55,27 @@ test('reducer does not mutate the previous state', () => {
   const a = s0();
   reduce(a, { type: 'draft_resolved', draftId: 1, decision: 'approved' });
   expect(a.drafts).toHaveLength(2);
+});
+
+const proposal = (id: number) => ({ id, kind: 'cleanup' as const, productGid: 'p' + id, productTitle: 'Bed', before: {}, after: {}, status: 'pending' as const, note: null, error: null });
+
+test('snapshot fills shopify proposals and connection', () => {
+  const snap: any = { settings: { capUsd: 5 }, hasApiKey: true, etsyConnected: false, etsy: {}, drafts: [draft(1)], activity: [], todayUsd: 0, running: false,
+    agents: initialState().agents, shopifyConnected: true, proposals: [proposal(1)] };
+  const s = reduce(initialState(), { type: 'snapshot', snap });
+  expect(s.proposals.map(p => p.id)).toEqual([1]);
+  expect(s.shopifyConnected).toBe(true);
+});
+
+test('a resolved shopify proposal is removed without touching an etsy draft with the same id', () => {
+  const s = reduce({ ...s0(), proposals: [proposal(1)] }, { type: 'draft_resolved', draftId: 1, decision: 'approved', store: 'shopify' });
+  expect(s.proposals).toEqual([]);
+  expect(s.drafts.map(d => d.id)).toEqual([1, 2]);
+});
+
+test('chat messages remember their store; marketer threads work', () => {
+  let s = reduce(s0(), { type: 'chat', agent: 'marketer', role: 'agent', text: 'pins ready', store: 'shopify' });
+  s = reduce(s, { type: 'chat', agent: 'scout', role: 'user', text: 'etsy q' });
+  expect(s.chats.marketer).toEqual([{ role: 'agent', text: 'pins ready', store: 'shopify' }]);
+  expect(s.chats.scout).toEqual([{ role: 'user', text: 'etsy q', store: 'etsy' }]);
 });

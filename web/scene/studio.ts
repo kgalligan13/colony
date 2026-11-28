@@ -12,9 +12,10 @@ export interface Studio {
 }
 
 const HUB = new THREE.Vector3(0, 0, 0.6);
-const R = 3.7;
-const stationPos = (i: number) => { const a = (150 - i * 40) * Math.PI / 180; return new THREE.Vector3(R * Math.cos(a), 0, 0.9 - R * Math.sin(a)); };
-const POS: Record<AgentId, THREE.Vector3> = { scout: stationPos(0), maker: stationPos(1), lister: stationPos(2), analyst: stationPos(3), hub: HUB.clone() };
+const R = 4.1;
+// Six desks evenly spaced on an arc from 160° to 20°, the Coordinator in the middle.
+const stationPos = (i: number) => { const a = (160 - i * 28) * Math.PI / 180; return new THREE.Vector3(R * Math.cos(a), 0, 0.9 - R * Math.sin(a)); };
+const POS: Record<AgentId, THREE.Vector3> = { scout: stationPos(0), maker: stationPos(1), lister: stationPos(2), analyst: stationPos(3), marketer: stationPos(4), support: stationPos(5), hub: HUB.clone() };
 
 interface Station { g: THREE.Group; ring: THREE.Mesh; screen: AgentScreen; screenHolder: THREE.Object3D; bot?: Bot; orb?: THREE.Mesh; status: AgentStatus; task: string; phase: number }
 
@@ -52,8 +53,10 @@ export function createStudio(stage: HTMLElement, bubble: HTMLElement, onSelect: 
   const stations = {} as Record<AgentId, Station>;
   const tag = (o: THREE.Object3D, id: AgentId) => o.traverse(c => { c.userData.agentId = id; });
 
-  for (const id of AGENT_IDS.filter(a => a !== 'hub')) {
+  AGENT_IDS.filter(a => a !== 'hub').forEach((id, idx) => {
     const look = LOOKS[id];
+    // Six desks share the arc, so screens are a little smaller and alternate heights to avoid overlapping.
+    const lift = [0, 0.6, 0, 1.0, 0, 0][idx] ?? 0;
     const g = new THREE.Group(); g.position.copy(POS[id]); g.lookAt(HUB.x, 0, HUB.z + 3);
     const desk = new THREE.Group(); desk.position.z = 0.62; g.add(desk);
     const top = mesh(new THREE.BoxGeometry(1.4, 0.08, 0.62), mat(0xe9dcc4)); top.position.y = 0.62; desk.add(top);
@@ -61,16 +64,16 @@ export function createStudio(stage: HTMLElement, bubble: HTMLElement, onSelect: 
     const lap = mesh(new THREE.BoxGeometry(0.5, 0.03, 0.34), mat(0x2b2f38)); lap.position.set(0.25, 0.675, 0.05); desk.add(lap);
     const lid = mesh(new THREE.PlaneGeometry(0.48, 0.3), new THREE.MeshBasicMaterial({ color: look.color }), false); lid.position.set(0.25, 0.82, -0.11); lid.rotation.set(-0.25, Math.PI, 0); desk.add(lid);
     const bot = makeBot(look); g.add(bot.g);
-    const holder = new THREE.Group(); holder.position.set(0, 3.0, -0.25); g.add(holder);
+    const holder = new THREE.Group(); holder.position.set(0, 3.0 + lift, -0.25); holder.scale.setScalar(0.82); g.add(holder);
     const screen = new AgentScreen(look); holder.add(screen.plane);
     const fr = new THREE.Mesh(new THREE.PlaneGeometry(2.04, 1.09), new THREE.MeshBasicMaterial({ color: 0x3a332c, depthTest: false, side: THREE.DoubleSide })); fr.renderOrder = 10; fr.position.z = -0.01; holder.add(fr);
-    const pole = mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.9, 8), mat(0x555b66)); pole.position.set(0, 1.55, -0.32); g.add(pole);
+    const pole = mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.9 + lift, 8), mat(0x555b66)); pole.position.set(0, 1.55 + lift / 2, -0.32); g.add(pole);
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.48, 0.6, 40), new THREE.MeshBasicMaterial({ color: look.color, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; g.add(ring);
     tag(g, id); scene.add(g);
     stations[id] = { g, ring, screen, screenHolder: holder, bot, status: 'idle', task: '', phase: Math.random() * 6 };
     screen.draw('idle', '');
-  }
+  });
   { // Coordinator
     const look = LOOKS.hub;
     const g = new THREE.Group(); g.position.copy(HUB);
@@ -93,7 +96,7 @@ export function createStudio(stage: HTMLElement, bubble: HTMLElement, onSelect: 
     const a = anchor(from), b = anchor(to), c = a.clone().add(b).multiplyScalar(0.5); c.y += 1.4;
     const u = 1 - t; return new THREE.Vector3(u * u * a.x + 2 * u * t * c.x + t * t * b.x, u * u * a.y + 2 * u * t * c.y + t * t * b.y, u * u * a.z + 2 * u * t * c.z + t * t * b.z);
   };
-  const ROUTE: AgentId[] = ['analyst', 'scout', 'maker', 'lister', 'hub'];
+  const ROUTE: AgentId[] = ['analyst', 'scout', 'maker', 'lister', 'hub', 'marketer'];
   for (let i = 0; i < ROUTE.length - 1; i++) {
     const pts = Array.from({ length: 33 }, (_, k) => curvePoint(ROUTE[i], ROUTE[i + 1], k / 32));
     const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0x8a7a68, dashSize: 0.15, gapSize: 0.12, transparent: true, opacity: 0.5 }));

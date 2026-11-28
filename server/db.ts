@@ -20,9 +20,22 @@ CREATE TABLE IF NOT EXISTS instructions (id INTEGER PRIMARY KEY, agent TEXT, tex
 CREATE TABLE IF NOT EXISTS sales (id INTEGER PRIMARY KEY, receipt_id INTEGER NOT NULL, listing_id INTEGER NOT NULL, title TEXT NOT NULL,
   amount_cents INTEGER NOT NULL, sold_at TEXT NOT NULL, UNIQUE(receipt_id, listing_id));
 CREATE TABLE IF NOT EXISTS activity (id INTEGER PRIMARY KEY, at TEXT NOT NULL, text TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS shopify_proposals (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, product_gid TEXT NOT NULL, product_title TEXT NOT NULL,
+  before TEXT NOT NULL, after TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', note TEXT, error TEXT, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS price_changes (id INTEGER PRIMARY KEY, product_gid TEXT NOT NULL, variant_gid TEXT NOT NULL, old_price TEXT NOT NULL,
+  new_price TEXT NOT NULL, reason TEXT NOT NULL, at TEXT NOT NULL, undone INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS content_items (id INTEGER PRIMARY KEY, week TEXT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL, posted INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS weekly_outputs (week TEXT NOT NULL, piece TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(week, piece));
 `;
 
-export function migrate(db: Db): void { db.exec(SCHEMA); }
+export function migrate(db: Db): void {
+  db.exec(SCHEMA);
+  // Older databases: add the store column to chats and instructions.
+  for (const table of ['chats', 'instructions']) {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    if (!cols.some(c => c.name === 'store')) db.exec(`ALTER TABLE ${table} ADD COLUMN store TEXT NOT NULL DEFAULT 'etsy'`);
+  }
+}
 
 export function openDb(path: string): Db {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });

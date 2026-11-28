@@ -7,6 +7,8 @@ export const LOOKS: Record<AgentId, AgentLook> = {
   maker: { id: 'maker', name: 'Maker', role: 'Makes the product files', color: 0xff8f6b, css: '#ff8f6b' },
   lister: { id: 'lister', name: 'Lister', role: 'Writes listings for search', color: 0xc08af0, css: '#c08af0' },
   analyst: { id: 'analyst', name: 'Analyst', role: 'Checks what sold and why', color: 0x78d68a, css: '#78d68a' },
+  marketer: { id: 'marketer', name: 'Marketer', role: 'Prepares your posts and ads', color: 0xff7a8a, css: '#ff7a8a' },
+  support: { id: 'support', name: 'Support', role: 'Drafts replies to customers', color: 0x3fc1b0, css: '#3fc1b0' },
   hub: { id: 'hub', name: 'Coordinator', role: 'Passes work along and asks for your OK', color: 0xf3b443, css: '#f3b443' },
 };
 export const STATUS_LABEL: Record<AgentStatus, string> = { working: 'Working', waiting: 'Needs you', idle: 'Idle' };
@@ -67,6 +69,17 @@ export function makeBot(a: AgentLook): Bot {
     const bridge = mesh(new THREE.BoxGeometry(0.04, 0.012, 0.012), dark, false); bridge.position.set(0, 0.025, 0.305); head.add(bridge);
     const tab = mesh(new THREE.BoxGeometry(0.24, 0.17, 0.02), dark); tab.position.set(0, -0.13, 0.07); L.hand.add(tab);
     [0.04, 0.08, 0.12].forEach((hgt, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.04, hgt, 0.006), new THREE.MeshBasicMaterial({ color: 0x9df0ae })); b.position.set(-0.06 + i * 0.06, -0.2 + hgt / 2, 0.083); L.hand.add(b); });
+  } else if (a.id === 'marketer') {
+    // A megaphone held forward in the right hand.
+    const h = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.12, 8), dark); h.position.y = -0.07; R.hand.add(h);
+    const horn = mesh(new THREE.CylinderGeometry(0.11, 0.04, 0.24, 18, 1, true), mat(0xfff1e6)); horn.rotation.x = Math.PI / 2; horn.position.set(0, -0.14, 0.12); R.hand.add(horn);
+    const rim = mesh(new THREE.TorusGeometry(0.11, 0.012, 8, 24), mat(0xff7a8a)); rim.position.set(0, -0.14, 0.24); R.hand.add(rim);
+  } else if (a.id === 'support') {
+    // A headset: band over the head, ear cups and a small mic.
+    const band = mesh(new THREE.TorusGeometry(0.27, 0.018, 8, 28, Math.PI), dark, false); band.position.set(0, 0.02, 0); head.add(band);
+    for (const x of [-0.27, 0.27]) { const cup = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 16), dark); cup.rotation.z = Math.PI / 2; cup.position.set(x, 0.02, 0); head.add(cup); }
+    const boom = mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.22, 6), dark, false); boom.rotation.x = Math.PI / 2.3; boom.position.set(0.25, -0.06, 0.12); head.add(boom);
+    const mic = mesh(new THREE.SphereGeometry(0.025, 10, 8), mat(0x3fc1b0)); mic.position.set(0.24, -0.1, 0.23); head.add(mic);
   }
   return { g, head, tip, eyes, armL: L.p, armR: R.p, nextBlink: 1 + Math.random() * 3, blinkStart: -9 };
 }

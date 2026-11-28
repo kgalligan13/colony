@@ -33,16 +33,28 @@
       <aside class="side">
         <section class="panel">
           <div class="agent-head"><span class="dot" id="sel-dot"></span><div><b id="sel-name">Coordinator</b><div class="muted" id="sel-role"></div></div><span class="status" id="sel-status">Idle</span></div>
+          <div class="store-switch" id="store-switch" role="group" aria-label="Which store">
+            <button type="button" class="btn small" data-store="etsy">Etsy</button><button type="button" class="btn small" data-store="shopify">Shopify</button>
+          </div>
           <div class="task" id="sel-task"></div>
           <div class="msgs" id="msgs" aria-live="polite"></div>
-          <form class="chat-form" id="chat-form"><label for="chat-input" class="sr">Message</label><input id="chat-input" autocomplete="off" maxlength="2000" placeholder="Message the Coordinator…"><button class="btn primary" type="submit">Send</button></form>
+          <form class="chat-form" id="chat-form"><label for="chat-input" class="sr">Message</label><input id="chat-input" autocomplete="off" maxlength="4000" placeholder="Message the Coordinator…"><button class="btn primary" type="submit">Send</button></form>
           <p class="note">Click a robot, or the glowing orb for the Coordinator, to talk to it.</p>
         </section>
 
         <section class="panel">
-          <h2>Waiting for your OK <span class="count" id="appr-count">0</span></h2>
-          <div class="approvals" id="approvals"></div>
-          <p class="note" id="appr-note">Nothing gets published or priced until you approve it here.</p>
+          <div class="tabs" role="tablist">
+            <button type="button" class="tab active" role="tab" aria-selected="true" data-tab="approvals">Waiting for your OK <span class="count" id="appr-count">0</span></button>
+            <button type="button" class="tab" role="tab" aria-selected="false" data-tab="marketing">Marketing</button>
+            <button type="button" class="tab" role="tab" aria-selected="false" data-tab="reports">Reports</button>
+          </div>
+          <div id="tab-approvals">
+            <div class="approvals" id="approvals"></div>
+            <div class="approvals" id="proposals"></div>
+            <p class="note" id="appr-note">Nothing gets published until you approve it here.</p>
+          </div>
+          <div id="tab-marketing" class="tab-body" hidden></div>
+          <div id="tab-reports" class="tab-body" hidden></div>
         </section>
 
         <section class="panel">
@@ -70,6 +82,26 @@
         <label for="effort-input">Effort<select id="effort-input"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
       </div>
       <button class="btn primary" id="settings-save" type="button">Save</button>
+    </section>
+    <section>
+      <h3>Shopify</h3>
+      <p class="note" id="shopify-status"></p>
+      <ol class="note steps">
+        <li>In Shopify admin open Settings → Apps → Develop apps (or the Dev Dashboard if Shopify shows that instead) and create an app called "Agent Control Room".</li>
+        <li>Give it these Admin API scopes: <code>read_products, write_products, read_orders, read_inventory, read_online_store_pages, read_legal_policies, read_shipping</code>.</li>
+        <li>Install the app, copy its Admin API access token, paste it below and press Save token. Then press Test connection.</li>
+      </ol>
+      <div class="row"><input id="shopify-token" type="password" autocomplete="off" placeholder="Admin API access token"><button class="btn primary" id="shopify-save" type="button">Save token</button><button class="btn" id="shopify-test" type="button">Test connection</button></div>
+      <div class="grid2">
+        <label for="shopify-domain">Store address<input id="shopify-domain" placeholder="yourstore.myshopify.com"></label>
+        <label for="shopify-niche">What the store sells<input id="shopify-niche" maxlength="200" placeholder="pet grooming products for cats and dogs"></label>
+        <label for="shopify-mult">Starting price (× cost)<input id="shopify-mult" type="number" min="1.8" max="5" step="0.1"></label>
+        <label for="shopify-floor">Lowest price (× cost)<input id="shopify-floor" type="number" min="1.5" max="3" step="0.1"></label>
+        <label for="shopify-ceiling">Price ceiling (USD)<input id="shopify-ceiling" type="number" min="20" max="1000" step="5"></label>
+      </div>
+      <label for="shopify-tags">Tags the agents may use (comma separated)<input id="shopify-tags" placeholder="steam-brush, cat-grooming, dog-grooming"></label>
+      <label class="switch" for="shopify-auto"><input id="shopify-auto" type="checkbox"> Let agents set prices (within the limits above, at most 25% a week, with Undo)</label>
+      <div class="row"><button class="btn" id="shopify-settings-save" type="button">Save Shopify settings</button><button class="btn" id="shopify-check" type="button">Check Shopify now</button><button class="btn" id="shopify-tidy" type="button">Tidy my current products</button><button class="btn" id="weekly-run" type="button">Run weekly now</button></div>
     </section>
     <section>
       <h3>Etsy</h3>

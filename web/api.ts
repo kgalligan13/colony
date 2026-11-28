@@ -1,4 +1,4 @@
-import type { BusEvent, Draft, Settings, AgentId } from '../server/types';
+import type { BusEvent, Draft, Settings, AgentId, StoreId, ShopifyProposal, ContentItem, PriceChange } from '../server/types';
 import type { Snapshot } from './state';
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -15,7 +15,18 @@ export const api = {
   run: () => call<{ ok: true }>('POST', '/api/run'),
   approve: (id: number) => call<Draft>('POST', `/api/drafts/${id}/approve`),
   sendBack: (id: number, note: string) => call<Draft>('POST', `/api/drafts/${id}/send-back`, { note }),
-  chat: (agent: AgentId, text: string) => call<{ reply: string }>('POST', '/api/chat', { agent, text }),
+  chat: (agent: AgentId, text: string, store: StoreId = 'etsy') => call<{ reply: string }>('POST', '/api/chat', { agent, text, store }),
+  approveProposal: (id: number) => call<ShopifyProposal>('POST', `/api/shopify/proposals/${id}/approve`),
+  sendBackProposal: (id: number, note: string) => call<ShopifyProposal>('POST', `/api/shopify/proposals/${id}/send-back`, { note }),
+  marketing: () => call<{ week: string | null; items: ContentItem[] }>('GET', '/api/marketing'),
+  markPosted: (id: number) => call<{ ok: true }>('POST', `/api/marketing/${id}/posted`),
+  reports: () => call<{ report: { week: string; payload: unknown } | null; ideas: { week: string; payload: unknown } | null; priceChanges: PriceChange[] }>('GET', '/api/reports'),
+  undoPrice: (id: number) => call<{ ok: true }>('POST', `/api/shopify/price-changes/${id}/undo`),
+  saveShopifyToken: (token: string) => call<void>('PUT', '/api/secrets/shopify', { token }),
+  testShopify: () => call<{ shopName: string }>('POST', '/api/shopify/test'),
+  checkShopify: (existing = false) => call<{ ok: true }>('POST', '/api/shopify/check', { existing }),
+  dismissProposal: (id: number) => call<ShopifyProposal>('POST', `/api/shopify/proposals/${id}/dismiss`),
+  runWeekly: () => call<{ ok: true }>('POST', '/api/weekly/run'),
   saveSettings: (patch: Partial<Settings>) => call<Settings>('PUT', '/api/settings', patch),
   saveKey: (key: string) => call<void>('PUT', '/api/secrets/anthropic', { key }),
   saveEtsy: (b: { keystring: string; sharedSecret: string; shopId: number; taxonomyId?: number }) => call<void>('PUT', '/api/secrets/etsy', b),

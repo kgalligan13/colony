@@ -8,7 +8,11 @@ import type { Repo } from './repo';
 import type { EventBus } from './events';
 import type { Llm } from './llm/client';
 import { AGENT_IDS, type AgentId, type AgentStatus } from './types';
-import { getSettings, setSettings, readApiKey, writeApiKey, readSecrets, writeSecrets } from './settings';
+import { getSettings, setSettings, readApiKey, writeApiKey, readSecrets, writeSecrets, readShopifyToken, writeShopifyToken } from './settings';
+import type { ShopifyApi } from './shopify/client';
+import { approveProposal, dismissProposal, sendBackProposal } from './shopify/approvals';
+import { undoPriceChange } from './shopify/pricing';
+import type { RunOpts } from './pipeline';
 import { PRICES } from './llm/cost';
 import { todaySpendUsd } from './llm/budget';
 import { approve, sendBack } from './approvals';
@@ -21,7 +25,8 @@ export const ETSY_REDIRECT = 'http://127.0.0.1:4747/api/etsy/callback';
 
 export interface ServerDeps {
   repo: Repo; bus: EventBus; llm: Llm; dataDir: string; exportsDir: string;
-  run: () => Promise<unknown>;           // starts a pipeline run (resolves when it ends)
+  run: (opts?: RunOpts) => Promise<unknown>; // starts a pipeline run (resolves when it ends)
+  shopify?: ShopifyApi;
   isRunning: () => boolean;
   hasKey?: () => boolean;                 // defaults to "an API key is saved"
   onRunTimeChange?: (runTime: string) => void;
@@ -44,12 +49,20 @@ export function etsyFromSecrets(dataDir: string, fetchFn: typeof fetch = fetch) 
   }, fetchFn);
 }
 
+const ShopifyPatch = z.object({
+  domain: z.string().regex(/^[a-z0-9-]+\.myshopify\.com$/, 'Use your store address ending in .myshopify.com'),
+  niche: z.string().trim().min(3).max(200),
+  multiplier: z.number().min(1.8).max(5), floor: z.number().min(1.5).max(3), ceilingUsd: z.number().min(20).max(1000),
+  autoPricing: z.boolean(), tagAllowlist: z.array(z.string().trim().toLowerCase().regex(/^[a-z0-9-]{1,40}$/, 'Tags use letters, numbers and dashes')).max(20),
+}).partial().strict();
+
 const SettingsPatch = z.object({
   mode: z.enum(['practice', 'live']),
   capUsd: z.number().min(0.5).max(50),
   model: z.string().refine(m => m in PRICES, 'Unknown model'),
   effort: z.enum(['low', 'medium', 'high']),
   runTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:MM'),
+  shopify: ShopifyPatch,
 }).partial().strict();
 
 export function buildServer(deps: ServerDeps): FastifyInstance {
@@ -97,6 +110,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       etsy: (({ keystring, shopId, taxonomyId }) => ({ keystring, shopId, taxonomyId }))(readSecrets(dataDir).etsy ?? ({} as any)),
       drafts: repo.listDrafts('pending'), activity: repo.recentActivity(30), todayUsd: todaySpendUsd(repo),
       running: deps.isRunning(), agents,
+      shopifyConnected: readShopifyToken(dataDir) !== null, proposals: repo.listProposals('pending'),
     };
   });
 
@@ -129,14 +143,19 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     const agent = req.body?.agent as AgentId;
     const text = String(req.body?.text ?? '').trim();
     if (!AGENT_IDS.includes(agent) || !text) return fail(reply, 400, 'Pick an agent and type a message');
-    return { reply: await chatWithAgent({ llm: deps.llm, repo, bus }, agent, text.slice(0, 2000)) };
+    const store = (req.body as any)?.store === 'shopify' ? 'shopify' : 'etsy';
+    return { reply: await chatWithAgent({ llm: deps.llm, repo, bus, shopify: deps.shopify }, agent, text.slice(0, 4000), store) };
   });
 
   app.put('/api/settings', async (req, reply) => {
     const p = SettingsPatch.safeParse(req.body);
     if (!p.success) return fail(reply, 400, p.error.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; '));
     if (p.data.mode === 'live' && !readSecrets(dataDir).etsy?.tokens) return fail(reply, 400, 'Connect your Etsy shop first');
-    const next = setSettings(repo, p.data);
+    if (p.data.shopify) {
+      const merged = { ...getSettings(repo).shopify, ...p.data.shopify };
+      if (merged.floor > merged.multiplier) return fail(reply, 400, 'The lowest price multiplier must not be above the starting multiplier');
+    }
+    const next = setSettings(repo, { ...p.data, shopify: p.data.shopify ? { ...getSettings(repo).shopify, ...p.data.shopify } : undefined } as any);
     if (p.data.runTime) deps.onRunTimeChange?.(p.data.runTime);
     bus.emit({ type: 'cost', todayUsd: todaySpendUsd(repo), capUsd: next.capUsd });
     return next;
@@ -183,6 +202,56 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     try { const added = importSoldOrdersCsv(repo, String(req.body?.csv ?? '')); bus.emit({ type: 'log', text: `Imported ${added} sale${added === 1 ? '' : 's'}` }); return { added }; }
     catch (e) { return fail(reply, 400, (e as Error).message); }
   });
+
+  // ---- Shopify ----
+  const needShopify = (reply: any) => { if (!deps.shopify) { fail(reply, 400, 'Shopify is not set up in this app'); return null; } return deps.shopify; };
+  const startRun = (reply: any, opts: RunOpts) => {
+    if (!hasKey()) return fail(reply, 400, 'Add your Anthropic API key in Settings');
+    if (deps.isRunning()) return fail(reply, 409, 'A run is already going');
+    deps.run(opts).catch(err => bus.emit({ type: 'log', text: `Run failed: ${(err as Error).message}` }));
+    return reply.code(202).send({ ok: true });
+  };
+
+  app.put<{ Body: { token?: string } }>('/api/secrets/shopify', async (req, reply) => {
+    const token = String(req.body?.token ?? '').trim();
+    if (token.length < 10) return fail(reply, 400, 'Paste the Admin API access token from your Shopify app');
+    writeShopifyToken(dataDir, token);
+    const s = getSettings(repo).shopify;
+    if (!s.connectedAt) setSettings(repo, { shopify: { ...s, connectedAt: new Date().toISOString() } });
+    return reply.code(204).send();
+  });
+  app.post('/api/shopify/test', async (_req, reply) => {
+    const shop = needShopify(reply); if (!shop) return;
+    try { return { shopName: await shop.shopName() }; } catch (e) { return fail(reply, 400, (e as Error).message); }
+  });
+  app.get('/api/shopify/proposals', async () => repo.listProposals('pending'));
+  const busy = (reply: any) => { if (deps.isRunning()) { fail(reply, 409, 'The agents are working right now. Try again when the run finishes.'); return true; } return false; };
+  app.post<{ Params: { id: string } }>('/api/shopify/proposals/:id/approve', async (req, reply) => {
+    const shop = needShopify(reply); if (!shop) return;
+    if (busy(reply)) return;
+    try { return await approveProposal({ repo, bus, shopify: shop }, Number(req.params.id)); } catch (e) { return fail(reply, 400, (e as Error).message); }
+  });
+  app.post<{ Params: { id: string }; Body: { note?: string } }>('/api/shopify/proposals/:id/send-back', async (req, reply) => {
+    try { return sendBackProposal({ repo, bus }, Number(req.params.id), String(req.body?.note ?? '')); } catch (e) { return fail(reply, 400, (e as Error).message); }
+  });
+  app.post<{ Params: { id: string } }>('/api/shopify/proposals/:id/dismiss', async (req, reply) => {
+    try { return dismissProposal({ repo, bus }, Number(req.params.id)); } catch (e) { return fail(reply, 400, (e as Error).message); }
+  });
+  app.get('/api/shopify/price-changes', async () => repo.listPriceChanges(50));
+  app.post<{ Params: { id: string } }>('/api/shopify/price-changes/:id/undo', async (req, reply) => {
+    const shop = needShopify(reply); if (!shop) return;
+    if (busy(reply)) return;
+    try { await undoPriceChange({ repo, bus, shopify: shop }, Number(req.params.id)); return { ok: true }; } catch (e) { return fail(reply, 400, (e as Error).message); }
+  });
+  app.get<{ Querystring: { week?: string } }>('/api/marketing', async req => {
+    const all = repo.listContentItems();
+    const week = req.query.week ?? all.at(-1)?.week ?? null;
+    return { week, items: week ? all.filter(i => i.week === week) : [] };
+  });
+  app.post<{ Params: { id: string } }>('/api/marketing/:id/posted', async req => { repo.markPosted(Number(req.params.id)); return { ok: true }; });
+  app.get('/api/reports', async () => ({ report: repo.latestWeekly('report'), ideas: repo.latestWeekly('ideas'), priceChanges: repo.listPriceChanges(30) }));
+  app.post<{ Body: { existing?: boolean } }>('/api/shopify/check', async (req, reply) => startRun(reply, { steps: ['cleanup'], includeExisting: req.body?.existing === true }));
+  app.post('/api/weekly/run', async (_req, reply) => startRun(reply, { steps: ['weekly'], forceWeekly: true }));
 
   if (deps.staticDir && existsSync(deps.staticDir)) {
     app.register(fastifyStatic, { root: deps.staticDir });

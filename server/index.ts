@@ -4,8 +4,9 @@ import { openDb } from './db';
 import { Repo } from './repo';
 import { EventBus } from './events';
 import { createLlm, type Llm } from './llm/client';
-import { getSettings } from './settings';
-import { runPipeline, recoverStaleRuns, isRunning, RunInProgressError } from './pipeline';
+import { getSettings, readShopifyToken } from './settings';
+import { createShopify } from './shopify/client';
+import { runPipeline, recoverStaleRuns, isRunning, RunInProgressError, type RunOpts } from './pipeline';
 import { buildServer, etsyFromSecrets, DEFAULT_PATHS } from './routes';
 import { startScheduler } from './scheduler';
 
@@ -19,10 +20,12 @@ if (stale) bus.emit({ type: 'log', text: 'A run was interrupted when the app sto
 
 // FAKE_LLM=1 swaps in canned replies so the app can be tried without an API key or spending money.
 const fake = process.env.FAKE_LLM === '1' || process.argv.includes('--demo');
+const shopify = fake ? (await import('./shopify/fake')).createFakeShopify()
+  : createShopify({ domain: () => getSettings(repo).shopify.domain, token: () => readShopifyToken(paths.dataDir) });
 const llm: Llm = fake ? (await import('./llm/fake')).createFakeLlm() : createLlm({ repo, bus, dataDir: paths.dataDir });
 
-async function run() {
-  if (getSettings(repo).mode === 'live') {
+async function run(opts: RunOpts = {}) {
+  if ((opts.steps ?? ['etsy']).includes('etsy') && getSettings(repo).mode === 'live') {
     const etsy = etsyFromSecrets(paths.dataDir);
     if (etsy) {
       try {
@@ -31,7 +34,7 @@ async function run() {
       } catch (e) { bus.emit({ type: 'log', text: `Couldn't read sales from Etsy: ${(e as Error).message}` }); }
     }
   }
-  return runPipeline({ llm, repo, bus, productsDir: paths.productsDir });
+  return runPipeline({ llm, repo, bus, productsDir: paths.productsDir, shopify, marketingDir: join(root, 'marketing') }, opts);
 }
 
 const scheduler = startScheduler({
@@ -40,7 +43,7 @@ const scheduler = startScheduler({
 });
 
 const app = buildServer({
-  repo, bus, llm, dataDir: paths.dataDir, exportsDir: paths.exportsDir, run, isRunning,
+  repo, bus, llm, dataDir: paths.dataDir, exportsDir: paths.exportsDir, run, isRunning, shopify,
   hasKey: fake ? () => true : undefined,
   onRunTimeChange: t => scheduler.reschedule(t),
   staticDir: paths.staticDir, // served when built (npm run build); npm run dev uses Vite instead
