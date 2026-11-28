@@ -81,8 +81,129 @@ export function makeBot(a: AgentLook): Bot {
     const boom = mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.22, 6), dark, false); boom.rotation.x = Math.PI / 2.3; boom.position.set(0.25, -0.06, 0.12); head.add(boom);
     const mic = mesh(new THREE.SphereGeometry(0.025, 10, 8), mat(0x3fc1b0)); mic.position.set(0.24, -0.1, 0.23); head.add(mic);
   }
+  dressUp(a.id, g, head, L.p, R.p);
   return { g, head, tip, eyes, armL: L.p, armR: R.p, nextBlink: 1 + Math.random() * 3, blinkStart: -9 };
 }
+
+// ---------- Office outfits ----------
+const tex = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) => {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')!);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+};
+const cloth = (color: number, map?: THREE.Texture) => new THREE.MeshStandardMaterial({ color: map ? 0xffffff : color, map, roughness: 0.9, side: THREE.DoubleSide });
+const bodyR = (y: number) => 0.34 - 0.08 * (y - 0.15) / 0.7; // body radius at height y
+
+function dressUp(id: AgentId, g: THREE.Group, head: THREE.Group, armL: THREE.Group, armR: THREE.Group) {
+  if (id === 'hub') return;
+  /** A band of cloth around the body; theta 0 is the front. A gap leaves the front open (jackets). */
+  const garment = (y0: number, y1: number, m: THREE.Material, pad = 0.018, gap = 0, front = 0) => {
+    const len = front ? front : Math.PI * 2 - gap, start = front ? -front / 2 : gap / 2;
+    const geo = new THREE.CylinderGeometry(bodyR(y1) + pad, bodyR(y0) + pad, y1 - y0, 36, 1, true, start, len);
+    const o = mesh(geo, m); o.position.y = (y0 + y1) / 2; g.add(o); return o;
+  };
+  const onFront = (o: THREE.Object3D, x: number, y: number, pad: number) => { o.position.set(x, y, Math.sqrt(Math.max(0, (bodyR(y) + pad) ** 2 - x * x))); o.rotation.y = Math.asin(x / (bodyR(y) + pad)); g.add(o); return o; };
+  const sleeve = (m: THREE.Material, len = 0.24, cuff?: THREE.Material) => {
+    for (const arm of [armL, armR]) {
+      const sl = mesh(new THREE.CylinderGeometry(0.068, 0.072, len, 12), m); sl.position.y = -len / 2 + 0.02; arm.add(sl);
+      if (cuff) { const c = mesh(new THREE.TorusGeometry(0.072, 0.018, 6, 16), cuff); c.rotation.x = Math.PI / 2; c.position.y = -len + 0.02; arm.add(c); }
+    }
+  };
+  const collar = (m: THREE.Material) => { for (const s of [-1, 1]) { const c = mesh(new THREE.BoxGeometry(0.09, 0.05, 0.02), m); c.rotation.z = s * 0.5; onFront(c, s * 0.055, 0.83, 0.03); } };
+  const lapels = (m: THREE.Material) => { for (const s of [-1, 1]) { const l = mesh(new THREE.BoxGeometry(0.06, 0.24, 0.015), m); l.rotation.z = s * -0.35; onFront(l, s * 0.1, 0.68, 0.03); } };
+  const white = cloth(0xfbf8f2);
+
+  // Everyone: a PawsEase lanyard and ID badge
+  const badgeMap = tex(64, 88, c => {
+    c.fillStyle = '#ffffff'; c.fillRect(0, 0, 64, 88); c.fillStyle = '#f3b443'; c.fillRect(0, 0, 64, 20);
+    c.fillStyle = '#5a4a3c'; c.beginPath(); c.ellipse(32, 52, 11, 9, 0, 0, 7); c.fill();
+    for (const [x, y] of [[18, 38], [26, 31], [38, 31], [46, 38]]) { c.beginPath(); c.ellipse(x, y, 4, 5, 0, 0, 7); c.fill(); }
+    c.fillRect(14, 70, 36, 5);
+  });
+  const strapMat = cloth(0xf3b443);
+  for (const s of [-1, 1]) { const st = mesh(new THREE.BoxGeometry(0.018, 0.3, 0.008), strapMat, false); st.rotation.z = s * 0.28; onFront(st, s * 0.045, 0.71, 0.045); }
+  const badge = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.115), new THREE.MeshBasicMaterial({ map: badgeMap })); onFront(badge, 0, 0.53, 0.05);
+
+  if (id === 'scout') {
+    // Detective: trench coat with belt and popped collar, plus a deerstalker hat
+    const tan = cloth(0xc9a46a), darkTan = cloth(0x8a6a3e);
+    garment(0.16, 0.84, tan, 0.024, 0.45);
+    const belt = garment(0.4, 0.47, darkTan, 0.032, 0.45);
+    belt.renderOrder = 1;
+    const buckle = mesh(new THREE.BoxGeometry(0.06, 0.06, 0.015), mat(0xd9b27c)); onFront(buckle, 0.11, 0.435, 0.04);
+    for (const s of [-1, 1]) { const c = mesh(new THREE.BoxGeometry(0.12, 0.13, 0.02), tan); c.rotation.set(-0.3, s * 0.3, s * 0.45); onFront(c, s * 0.12, 0.86, 0.02); }
+    sleeve(tan, 0.3, darkTan);
+    const check = tex(64, 64, c => { c.fillStyle = '#b08850'; c.fillRect(0, 0, 64, 64); c.fillStyle = '#6b4f2c'; for (let y = 0; y < 64; y += 16) for (let x = (y / 16) % 2 * 8; x < 64; x += 16) c.fillRect(x, y, 8, 8); });
+    check.wrapS = check.wrapT = THREE.RepeatWrapping; check.repeat.set(4, 2);
+    const hatMat = cloth(0, check);
+    const cap = mesh(new THREE.SphereGeometry(0.295, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2), hatMat); cap.scale.y = 0.75; cap.position.y = 0.04; head.add(cap);
+    for (const [start, z] of [[Math.PI, 0.22], [0, -0.22]] as const) {
+      const brim = mesh(new THREE.CircleGeometry(0.17, 20, start, Math.PI), hatMat); brim.rotation.x = -Math.PI / 2 + (z > 0 ? 0.25 : -0.25); brim.position.set(0, 0.06, z * 0.7); head.add(brim);
+    }
+    const bow = mesh(new THREE.SphereGeometry(0.035, 10, 8), cloth(0x6b4f2c)); bow.position.set(0, 0.27, 0.02); head.add(bow);
+  } else if (id === 'maker') {
+    // Artist: paint-splattered smock (the beret is already on)
+    const smock = tex(256, 128, c => {
+      c.fillStyle = '#f7f1e6'; c.fillRect(0, 0, 256, 128);
+      const cols = ['#5ab8f0', '#ff8f6b', '#f3b443', '#78d68a', '#c08af0'];
+      for (let i = 0; i < 26; i++) { c.fillStyle = cols[i % cols.length]; c.beginPath(); c.arc((i * 97) % 256, (i * 53) % 128, 3 + (i % 4) * 2.5, 0, 7); c.fill(); }
+    });
+    garment(0.18, 0.82, cloth(0, smock), 0.02, 0, 2.7);
+    const strap = mesh(new THREE.TorusGeometry(0.1, 0.012, 6, 20), cloth(0xe6dccb)); strap.rotation.x = Math.PI / 2; strap.position.y = 0.88; g.add(strap);
+    const pocket = mesh(new THREE.BoxGeometry(0.16, 0.08, 0.01), cloth(0xe6dccb)); onFront(pocket, 0, 0.36, 0.03);
+  } else if (id === 'lister') {
+    // Copywriter: argyle sweater vest and a bow tie
+    const argyle = tex(128, 128, c => {
+      c.fillStyle = '#d9a441'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#8a5a35';
+      for (const [x, y] of [[32, 32], [96, 32], [32, 96], [96, 96], [0, 64], [64, 64], [128, 64], [64, 0], [64, 128]]) { c.beginPath(); c.moveTo(x, y - 18); c.lineTo(x + 14, y); c.lineTo(x, y + 18); c.lineTo(x - 14, y); c.closePath(); c.fill(); }
+    });
+    argyle.wrapS = THREE.RepeatWrapping; argyle.repeat.set(3, 1);
+    garment(0.34, 0.8, cloth(0, argyle), 0.022);
+    collar(white);
+    const red = cloth(0xd2453c);
+    for (const s of [-1, 1]) { const w = mesh(new THREE.ConeGeometry(0.035, 0.07, 4), red); w.rotation.z = s * Math.PI / 2; onFront(w, s * 0.035, 0.8, 0.045); }
+    const knot = mesh(new THREE.SphereGeometry(0.018, 8, 6), red); onFront(knot, 0, 0.8, 0.05);
+  } else if (id === 'analyst') {
+    // Numbers person: suit jacket, shirt, tie and a pocket protector full of pens
+    const suit = cloth(0x4a5160);
+    garment(0.3, 0.8, white, 0.012, 0, 1.4);
+    garment(0.2, 0.82, suit, 0.026, 1.0);
+    lapels(cloth(0x3a404c)); collar(white);
+    const tie = mesh(new THREE.BoxGeometry(0.05, 0.26, 0.012), cloth(0x2b3a67)); onFront(tie, 0, 0.66, 0.03);
+    const knot = mesh(new THREE.BoxGeometry(0.05, 0.04, 0.02), cloth(0x2b3a67)); onFront(knot, 0, 0.8, 0.035);
+    sleeve(suit, 0.3);
+    const pp = mesh(new THREE.BoxGeometry(0.07, 0.07, 0.012), white); onFront(pp, -0.17, 0.62, 0.04);
+    [0xd2453c, 0x2b3a67, 0x3a9a5a].forEach((c, i) => { const pen = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.09, 6), mat(c), false); onFront(pen, -0.195 + i * 0.022, 0.66, 0.045); });
+  } else if (id === 'marketer') {
+    // Marketing exec: navy blazer, rolled sleeves, pink pocket square, sunglasses on the head
+    const navy = cloth(0x2c3a5c);
+    garment(0.3, 0.8, white, 0.012, 0, 1.4);
+    garment(0.2, 0.82, navy, 0.026, 1.0);
+    lapels(cloth(0x22304d)); collar(white);
+    sleeve(navy, 0.16, navy);
+    const sq = mesh(new THREE.ConeGeometry(0.03, 0.05, 3), cloth(0xff7a8a)); sq.rotation.z = Math.PI; onFront(sq, -0.17, 0.66, 0.04);
+    const shades = new THREE.Group(); shades.position.set(0, 0.272, 0.04); shades.rotation.x = -1.4; head.add(shades);
+    for (const x of [-0.085, 0.085]) {
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.06, 24), new THREE.MeshStandardMaterial({ color: 0x15151c, metalness: 0.7, roughness: 0.15, side: THREE.DoubleSide })); lens.scale.set(1.25, 0.85, 1); lens.position.set(x, 0, 0.004); shades.add(lens);
+      const rim = mesh(new THREE.TorusGeometry(0.06, 0.012, 6, 24), mat(0xff7a8a), false); rim.scale.set(1.25, 0.85, 1); rim.position.x = x; shades.add(rim);
+      const glare = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.012), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, side: THREE.DoubleSide })); glare.position.set(x - 0.015, 0.018, 0.008); glare.rotation.z = 0.5; shades.add(glare);
+      const arm = mesh(new THREE.BoxGeometry(0.01, 0.01, 0.16), mat(0xff7a8a), false); arm.position.set(x * 1.95, 0, -0.07); shades.add(arm);
+    }
+    const bridge = mesh(new THREE.BoxGeometry(0.05, 0.014, 0.014), mat(0xff7a8a), false); shades.add(bridge);
+  } else if (id === 'support') {
+    // Help desk: a cosy open cardigan and a name sticker
+    const knit = cloth(0xb9a99a);
+    garment(0.2, 0.82, knit, 0.024, 0.8);
+    sleeve(knit, 0.3, cloth(0xa39383));
+    for (let i = 0; i < 3; i++) { const b = mesh(new THREE.SphereGeometry(0.014, 8, 6), mat(0x6a5a4c), false); onFront(b, 0.115, 0.42 + i * 0.1, 0.03); }
+    const sticker = tex(128, 96, c => {
+      c.fillStyle = '#d2453c'; c.fillRect(0, 0, 128, 96); c.fillStyle = '#ffffff'; c.fillRect(6, 40, 116, 50);
+      c.font = 'bold 22px sans-serif'; c.textAlign = 'center'; c.fillText('HELLO', 64, 28);
+      c.fillStyle = '#2a2a2a'; c.font = 'bold 15px sans-serif'; c.fillText("I'M SUPPORT", 64, 72);
+    });
+    const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.083), new THREE.MeshBasicMaterial({ map: sticker })); onFront(tag, -0.15, 0.64, 0.035);
+  }
+}
+
 
 /** A canvas-textured screen showing the agent's name, status and current task. */
 export class AgentScreen {

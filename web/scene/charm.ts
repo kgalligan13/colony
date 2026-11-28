@@ -1,12 +1,16 @@
 import * as THREE from 'three';
 import type { AgentId } from '../../server/types';
 import { mat, mesh } from './bots';
+import { makeCat } from './cat';
 
 /** Cozy touches for the room: a window, string lights, paw art, a real clock, a napping cat and a dog that visits the desks. */
 export interface Charm {
   update(t: number, dt: number): void;
   /** The agent whose desk the dog is visiting right now (the robot gives it a pat). */
   visiting: AgentId | null;
+  /** The cat's root object (for clicks) and a pet: it meows out loud. */
+  catRoot: THREE.Object3D;
+  petCat(): void;
 }
 
 const canvasTex = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) => {
@@ -97,32 +101,8 @@ export function addCharm(scene: THREE.Scene, desks: { id: AgentId; angle: number
     hands.m.position.z = 0.025;
   }
 
-  // ---- Cat napping on the rug ----
-  const cat = new THREE.Group();
-  const catParts: { body: THREE.Mesh; tail: THREE.Group } = {} as any;
-  {
-    const fur = mat(0xf0a35e), cream = mat(0xfff1e0), dark = new THREE.MeshBasicMaterial({ color: 0x3a2a20 });
-    const body = mesh(new THREE.SphereGeometry(0.3, 20, 14), fur); body.scale.set(1.25, 0.62, 0.95); body.position.y = 0.19; cat.add(body);
-    const head = new THREE.Group(); head.position.set(0.3, 0.22, 0.12); cat.add(head);
-    head.add(mesh(new THREE.SphereGeometry(0.17, 18, 12), fur));
-    const muzzle = mesh(new THREE.SphereGeometry(0.08, 12, 8), cream); muzzle.position.set(0.1, -0.05, 0.07); muzzle.scale.set(1, 0.7, 1); head.add(muzzle);
-    for (const z of [-0.08, 0.08]) {
-      const ear = mesh(new THREE.ConeGeometry(0.06, 0.12, 4), fur); ear.position.set(-0.02, 0.15, z); ear.rotation.x = z * 2; head.add(ear);
-      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.012, 0.05), dark); eye.position.set(0.15, 0.03, z * 0.8); head.add(eye); // closed eyes
-    }
-    for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.012, 0.22), new THREE.MeshBasicMaterial({ color: 0xd9823f })); s.position.set(-0.12 + i * 0.12, 0.37, 0); cat.add(s); } // stripes
-    const tail = new THREE.Group(); tail.position.set(-0.33, 0.1, 0); cat.add(tail);
-    const tseg = mesh(new THREE.CapsuleGeometry(0.045, 0.38, 4, 8), fur); tseg.rotation.x = Math.PI / 2; tseg.position.z = 0.2; tail.add(tseg);
-    const tip = mesh(new THREE.SphereGeometry(0.05, 8, 6), cream); tip.position.z = 0.42; tail.add(tip);
-    catParts.body = body; catParts.tail = tail;
-    cat.position.set(-1.55, 0.012, 2.05); cat.rotation.y = 0.6; scene.add(cat);
-    // a little cushion under the cat
-    const cushion = mesh(new THREE.CylinderGeometry(0.5, 0.52, 0.08, 24), mat(0xc08af0)); cushion.position.set(-1.55, 0.05, 2.05); scene.add(cushion);
-    cat.position.y = 0.09;
-  }
-  const zzz: THREE.Sprite[] = [];
-  const zTex = canvasTex(64, 64, c => { c.fillStyle = '#5a4a3c'; c.font = 'bold 48px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('z', 32, 34); });
-  for (let i = 0; i < 3; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: zTex, transparent: true, depthWrite: false })); s.scale.setScalar(0.18); scene.add(s); zzz.push(s); }
+  // ---- The office cat (its own module) ----
+  const cat = makeCat(scene, reduce);
 
   // ---- Dog that wanders between the desks ----
   const dog = new THREE.Group();
@@ -169,21 +149,15 @@ export function addCharm(scene: THREE.Scene, desks: { id: AgentId; angle: number
   const shortest = (from: number, to: number) => { let d = (to - from) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
   const charm: Charm = {
     visiting: null,
+    catRoot: cat.root,
+    petCat: () => cat.pet(),
     update(t, dt) {
       // lights twinkle, clock ticks
       bulbs.forEach((b, i) => { (b.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.9 + Math.sin(t * 1.6 * M + i * 1.7) * 0.35; });
       const now = new Date(), mins = now.getMinutes() + now.getSeconds() / 60, hrs = (now.getHours() % 12) + mins / 60;
       hands.m.rotation.z = -(mins / 60) * Math.PI * 2; hands.h.rotation.z = -(hrs / 12) * Math.PI * 2;
 
-      // cat breathes, tail swishes, z's float up
-      catParts.body.scale.y = 0.62 + Math.sin(t * 1.4 * M) * 0.025;
-      catParts.tail.rotation.y = Math.sin(t * 0.9 * M) * 0.35;
-      const head = new THREE.Vector3(); cat.localToWorld(head.set(0.3, 0.45, 0.12));
-      zzz.forEach((s, i) => {
-        const k = ((t * 0.35 * M + i / 3) % 1);
-        s.position.set(head.x + k * 0.35, head.y + k * 0.7, head.z - k * 0.1);
-        (s.material as THREE.SpriteMaterial).opacity = Math.sin(k * Math.PI) * 0.85; s.scale.setScalar(0.12 + k * 0.12);
-      });
+      cat.update(t, dt);
 
       // dog
       if (mode !== 'walk' && t > until) {

@@ -85,6 +85,25 @@ export function createStudio(stage: HTMLElement, bubble: HTMLElement, onSelect: 
     const orb = mesh(new THREE.SphereGeometry(0.32, 32, 20), new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xf3b443, emissiveIntensity: 1.1, roughness: 0.3 }), false);
     orb.position.y = 1.5; g.add(orb);
     const light = new THREE.PointLight(0xf3b443, 3, 6); light.position.y = 1.5; g.add(light);
+    // The boss's desk accessories
+    const label = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) => {
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')!);
+      const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; return tx;
+    };
+    const mugTex = label(256, 96, c => {
+      c.fillStyle = '#fffaf1'; c.fillRect(0, 0, 256, 96); c.fillStyle = '#d2453c'; c.font = 'bold 22px sans-serif'; c.textAlign = 'center';
+      c.fillText("WORLD'S", 64, 34); c.fillText('OKAYEST', 64, 58); c.fillText('BOSS', 64, 82);
+    });
+    const mug = new THREE.Group(); mug.position.set(0.45, 0.74, 0.45); mug.rotation.y = 0.5; g.add(mug);
+    const cup = mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.18, 24, 1, false), new THREE.MeshStandardMaterial({ map: mugTex, roughness: 0.5 })); cup.position.y = 0.09; mug.add(cup);
+    const handle = mesh(new THREE.TorusGeometry(0.05, 0.014, 8, 16, Math.PI), mat(0xfffaf1)); handle.position.set(-0.09, 0.09, 0); handle.rotation.z = Math.PI / 2; mug.add(handle);
+    const coffee = mesh(new THREE.CircleGeometry(0.08, 20), mat(0x5a3a22), false); coffee.rotation.x = -Math.PI / 2; coffee.position.y = 0.17; mug.add(coffee);
+    const plate = new THREE.Group(); plate.position.set(-0.2, 0.74, 0.7); plate.rotation.y = 0.75; g.add(plate);
+    const block = mesh(new THREE.BoxGeometry(0.42, 0.1, 0.08), mat(0x7a5236)); block.position.y = 0.05; plate.add(block);
+    const name = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.07), new THREE.MeshBasicMaterial({ map: label(256, 48, c => {
+      c.fillStyle = '#d9b27c'; c.fillRect(0, 0, 256, 48); c.fillStyle = '#3a2a1a'; c.font = 'bold 26px serif'; c.textAlign = 'center'; c.fillText('MANAGEMENT', 128, 33);
+    }) }));
+    name.position.set(0, 0.05, 0.041); plate.add(name);
     const screen = new AgentScreen(look); screen.plane.position.set(0, 2.3, 0); screen.plane.scale.setScalar(0.8); screen.plane.renderOrder = 12; g.add(screen.plane);
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.15, 1.28, 56), new THREE.MeshBasicMaterial({ color: look.color, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; g.add(ring);
@@ -145,10 +164,16 @@ export function createStudio(stage: HTMLElement, bubble: HTMLElement, onSelect: 
     raycaster.setFromCamera(pointer, camera);
     return raycaster.intersectObjects(scene.children, true).find(h => h.object.userData.agentId)?.object.userData.agentId;
   };
+  const pickCat = (e: PointerEvent) => {
+    const r = renderer.domElement.getBoundingClientRect();
+    pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+    return raycaster.intersectObject(charm.catRoot, true).length > 0;
+  };
   let down: { x: number; y: number } | null = null;
   renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
-  renderer.domElement.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 6) { const id = pick(e); if (id) onSelect(id); } });
-  renderer.domElement.addEventListener('pointermove', e => { renderer.domElement.style.cursor = pick(e) ? 'pointer' : 'grab'; });
+  renderer.domElement.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 6) { if (pickCat(e)) { charm.petCat(); return; } const id = pick(e); if (id) onSelect(id); } });
+  renderer.domElement.addEventListener('pointermove', e => { renderer.domElement.style.cursor = pick(e) || pickCat(e) ? 'pointer' : 'grab'; });
 
   let selected: AgentId = 'hub';
   const talk = { id: null as AgentId | null, until: 0 };
