@@ -2,7 +2,8 @@ import type { BusEvent, Draft, Settings, AgentId } from '../server/types';
 import type { Snapshot } from './state';
 
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
-  const res = await fetch(url, { method, headers: body === undefined ? {} : { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const send = method === 'GET' ? undefined : JSON.stringify(body ?? {});
+  const res = await fetch(url, { method, headers: send === undefined ? {} : { 'Content-Type': 'application/json' }, body: send });
   if (res.status === 204) return undefined as T;
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error ?? `Something went wrong (${res.status})`);

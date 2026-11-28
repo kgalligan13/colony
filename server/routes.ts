@@ -63,6 +63,19 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
 
   const fail = (reply: any, code: number, error: string) => reply.code(code).send({ error });
 
+  // Only this computer's own pages may talk to the app. Binding to 127.0.0.1 is not enough: any website the
+  // owner visits could otherwise send requests to it (cross-site requests and DNS rebinding).
+  const LOCAL = new Set(['127.0.0.1', 'localhost']);
+  const hostname = (v: string) => { try { return new URL(v.includes('://') ? v : `http://${v}`).hostname; } catch { return ''; } };
+  app.addHook('onRequest', async (req, reply) => {
+    if (!LOCAL.has(hostname(req.headers.host ?? ''))) return fail(reply, 403, 'Open the app at http://127.0.0.1:4747');
+    const origin = req.headers.origin;
+    if (origin && !LOCAL.has(hostname(origin))) return fail(reply, 403, 'Requests from other websites are not allowed');
+    if ((req.method === 'POST' || req.method === 'PUT') && !String(req.headers['content-type'] ?? '').startsWith('application/json')) {
+      return fail(reply, 415, 'Send JSON');
+    }
+  });
+
   app.register(websocket);
   app.register(async scoped => {
     scoped.get('/ws', { websocket: true }, socket => {
