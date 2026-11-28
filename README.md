@@ -1,14 +1,16 @@
 # Agent Control Room
 
-A team of AI agents that runs an Etsy shop of printable digital products, operated from a 3D control room in your browser.
+A team of AI agents that runs an Etsy shop of printable digital products and helps run a Shopify dropshipping store, operated from a 3D control room in your browser.
 
 - **Scout** finds products people are searching for.
 - **Maker** designs the printable PDFs (A4 and US Letter) and five listing photos.
 - **Lister** writes the title, 13 tags, description and price.
 - **Analyst** reads your sales and tells Scout what to make more of.
+- **Marketer** prepares your weekly posts and ads for the Shopify store (you post them yourself).
+- **Support** drafts replies to customer messages you paste in.
 - **Coordinator** passes work along and waits for your OK.
 
-Nothing is published, priced on Etsy, or sent anywhere until you press **Approve**.
+Nothing is published on Etsy or changed in Shopify until you press **Approve**. The one exception is Shopify prices, which agents may set within your limits (see Shopify mode).
 
 ## Install
 
@@ -65,9 +67,28 @@ In live mode, sales are pulled from Etsy before each daily run.
 
 > The Etsy connection was written without access to Etsy's documentation site, so check the first live publish closely. The notes at the top of `server/etsy/client.ts` and `server/etsy/oauth.ts` list what to verify.
 
+## Shopify mode
+
+The agents also look after your Shopify store (built for a CJ Dropshipping store, where the CJ cost already includes shipping).
+
+**Connect it once.** In Shopify admin open Settings → Apps → Develop apps (or the Dev Dashboard if Shopify sends you there) and create an app called "Agent Control Room". Give it these Admin API scopes: `read_products`, `write_products`, `read_orders`, `read_inventory`, `read_online_store_pages`, `read_legal_policies`, `read_shipping`. Install it, copy the Admin API access token, and paste it in **Settings → Shopify → Save token**, then press **Test connection**. The token stays in `data/secrets.json` on your computer and is never shown again.
+
+**What happens on its own:**
+
+- **New products get tidied.** On every run, products you imported after connecting are checked. Lister writes a clean title, description, tags, search title and option names, and you approve or send back each one under **Waiting for your OK**. On approval, the price is set to 2.3 × the CJ cost (rounded up to .99).
+- **Every Monday:** Analyst writes a sales report, prices are adjusted, Scout suggests new products with CJ search links, and Marketer prepares a pack of Pinterest pins, photo slideshows for TikTok and Instagram, Google Shopping titles, ad text and messages to dog creators. Open the **Marketing** and **Reports** tabs to see them. A text copy of each pack is saved in the `marketing` folder.
+
+**Pricing limits.** Agents never price below 1.8 × cost, never change a price by more than 25% in a week, and never go above your price ceiling ($120 by default). A product that can't be sold profitably under the ceiling becomes a "Hide this product?" card instead. Every change is listed in **Reports** with an **Undo** button. Turn off **Let agents set prices** in Settings to have every price change wait for your OK instead.
+
+**Talking to them.** Use the Etsy / Shopify switch above the chat to choose which store you're talking about. Marketer and Support always talk about Shopify. To answer a customer, click Support, paste their message, and copy the reply. Support can look up an order's shipping status and your refund and shipping policies. It never sees your address or customers' payment details.
+
+**Buttons in Settings:** **Check Shopify now** looks for new products right away. **Run weekly now** makes the Monday report, prices, ideas and marketing pack immediately.
+
+Agents never claim health benefits, invent reviews, or add fake urgency or discounts in anything they write.
+
 ## Spending
 
-Every AI call is checked against a daily limit ($3 by default). When the limit is reached the run stops and the agents tell you so. Today's spend shows at the top of the screen. In Settings you can change the limit, or switch to a cheaper model (Sonnet or Haiku). Cheaper models can lower quality.
+Every AI call is checked against a daily limit ($5 by default). When the limit is reached the run stops and the agents tell you so. Today's spend shows at the top of the screen. In Settings you can change the limit, or switch to a cheaper model (Sonnet or Haiku). Cheaper models can lower quality.
 
 ## Development
 
