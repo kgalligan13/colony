@@ -8,7 +8,9 @@
     "typecheck": "tsc --noEmit",
     "dev": "concurrently -k \"tsx watch server/index.ts\" \"vite\"",
     "build": "vite build",
+    "prestart": "vite build",
     "start": "tsx server/index.ts",
+    "predemo": "vite build",
     "demo": "tsx server/index.ts --demo"
   },
   "dependencies": {
