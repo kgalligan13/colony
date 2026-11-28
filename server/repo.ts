@@ -58,6 +58,9 @@ export class Repo {
     this.db.prepare('UPDATE runs SET status=?, reason=?, finished_at=? WHERE id=?').run(status, reason ?? null, now(), id);
   }
   runningRun(): { id: number } | null { return (this.db.prepare("SELECT id FROM runs WHERE status='running' ORDER BY id DESC LIMIT 1").get() as any) ?? null; }
+  failRunningRuns(reason: string): number {
+    return this.db.prepare("UPDATE runs SET status='failed', reason=?, finished_at=? WHERE status='running'").run(reason, now()).changes;
+  }
   getRun(id: number): { id: number; status: string; reason: string | null } | undefined { return this.db.prepare('SELECT id,status,reason FROM runs WHERE id=?').get(id) as any; }
 
   addCost(c: CostRow): void {
