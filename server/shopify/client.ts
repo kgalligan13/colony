@@ -51,11 +51,12 @@ const toOrder = (n: any): ShopOrder => ({
   tracking: (n.fulfillments ?? []).flatMap((f: any) => (f.trackingInfo ?? []).map((t: any) => ({ company: t.company ?? null, number: t.number ?? null, url: t.url ?? null }))),
 });
 
-export function createShopify(cfg: { domain: string; token: () => string | null }, fetchFn: typeof fetch = fetch) {
+export function createShopify(cfg: { domain: string | (() => string); token: () => string | null }, fetchFn: typeof fetch = fetch) {
   async function gql<T = any>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
     const token = cfg.token();
     if (!token) throw new ShopifyNotConnectedError();
-    const res = await fetchFn(`https://${cfg.domain}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
+    const domain = typeof cfg.domain === 'function' ? cfg.domain() : cfg.domain;
+    const res = await fetchFn(`https://${domain}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': token }, body: JSON.stringify({ query, variables }),
     });
     if (res.status === 401 || res.status === 403) throw new ShopifyAuthError();

@@ -13,10 +13,14 @@ import { list } from './agents/lister';
 import { systemPrompt } from './agents/prompts';
 import type { ProductSpec } from './products/spec';
 import { BrowserMissingError } from './products/render';
+import type { ShopifyApi } from './shopify/client';
+import { shopifyCleanup, weeklyJobs, isShopifyDown } from './shopify/run';
 
 export class RunInProgressError extends Error { constructor() { super('A run is already going'); this.name = 'RunInProgressError'; } }
 
-export interface PipelineDeps { llm: Llm; repo: Repo; bus: EventBus; productsDir: string }
+export interface PipelineDeps { llm: Llm; repo: Repo; bus: EventBus; productsDir: string; shopify?: ShopifyApi; marketingDir?: string; now?: () => Date }
+export type RunStep = 'cleanup' | 'weekly' | 'etsy';
+export interface RunOpts { steps?: RunStep[]; forceWeekly?: boolean }
 
 let active = false;
 export const isRunning = () => active;
@@ -27,7 +31,8 @@ export function recoverStaleRuns(repo: Repo): number { return repo.failRunningRu
 /** Errors that end the whole run; anything else only skips the current item. */
 const fatal = (e: unknown) => e instanceof CapReachedError || e instanceof MissingKeyError || e instanceof BadKeyError || e instanceof BrowserMissingError;
 
-export async function runPipeline(deps: PipelineDeps): Promise<{ runId: number; drafts: number[] }> {
+export async function runPipeline(deps: PipelineDeps, opts: RunOpts = {}): Promise<{ runId: number; drafts: number[] }> {
+  const steps = opts.steps ?? ['cleanup', 'weekly', 'etsy'];
   if (active || deps.repo.runningRun()) throw new RunInProgressError();
   active = true;
   const { llm, repo, bus } = deps;
@@ -49,6 +54,20 @@ export async function runPipeline(deps: PipelineDeps): Promise<{ runId: number; 
   log('Run started');
   let end: { state: 'finished' | 'stopped' | 'failed'; reason?: string } = { state: 'finished' };
   try {
+    // Shopify first (cleanup, then Monday jobs), then Etsy. Shopify being unavailable never stops the Etsy work.
+    if (deps.shopify && (steps.includes('cleanup') || steps.includes('weekly'))) {
+      const now = deps.now?.() ?? new Date();
+      const ctx = { llm, repo, bus, shopify: deps.shopify, now, marketingDir: deps.marketingDir ?? 'marketing' };
+      try {
+        const shopName = await deps.shopify.shopName();
+        if (steps.includes('cleanup')) await shopifyCleanup(ctx, shopName);
+        if (steps.includes('weekly') && (now.getDay() === 1 || opts.forceWeekly)) await weeklyJobs(ctx, shopName);
+      } catch (e) {
+        if (!isShopifyDown(e)) throw e;
+        log((e as Error).message);
+      }
+    }
+    if (!steps.includes('etsy')) { repo.finishRun(runId, 'finished'); return { runId, drafts }; }
     // 1. Revisions the owner asked for come first.
     for (const old of repo.listDrafts('sent_back')) {
       try { await revise(old); } catch (e) {
