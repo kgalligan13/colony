@@ -15,7 +15,7 @@ export function setSettings(repo: Repo, patch: Partial<Settings>): Settings {
   return next;
 }
 
-export interface EtsySecrets { keystring: string; sharedSecret: string; shopId: number; tokens?: { access_token: string; refresh_token: string; expires_at: number } }
+export interface EtsySecrets { keystring: string; sharedSecret: string; shopId: number; taxonomyId?: number; tokens?: { access_token: string; refresh_token: string; expires_at: number } }
 export interface Secrets { anthropicKey?: string; etsy?: EtsySecrets; etsyPkce?: { state: string; verifier: string } }
 
 const file = (dir: string) => join(dir, 'secrets.json');
