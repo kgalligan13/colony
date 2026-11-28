@@ -4,11 +4,16 @@ import { join } from 'node:path';
 import { ProductSpec, slug } from './spec';
 import { documentHtml, mockupHtml, type PaperSize } from './templates';
 
+export class BrowserMissingError extends Error {
+  constructor() { super('The PDF maker needs Chromium. Run "npx playwright install chromium" in the app folder, then start a new run.'); this.name = 'BrowserMissingError'; }
+}
+
 /** Render a product's printable PDFs (A4 + US Letter) and five 2000×2000 listing photos into `outDir`. */
 export async function renderProduct(input: ProductSpec, outDir: string): Promise<{ pdfPaths: string[]; imagePaths: string[] }> {
   const spec = ProductSpec.parse(input);
   mkdirSync(outDir, { recursive: true });
-  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+    .catch(() => { throw new BrowserMissingError(); });
   try {
     const pdfPaths: string[] = [];
     for (const size of ['A4', 'Letter'] as PaperSize[]) {

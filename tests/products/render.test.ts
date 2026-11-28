@@ -40,3 +40,11 @@ test.each(['habit_tracker', 'checklist', 'budget_tracker', 'meal_planner'] as co
   expect(r.pdfPaths).toHaveLength(2);
   expect(r.imagePaths).toHaveLength(5);
 });
+
+test('a missing browser gives a plain fix-it message', async () => {
+  const { BrowserMissingError } = await import('../../server/products/render');
+  const prev = process.env.CHROMIUM_PATH;
+  process.env.CHROMIUM_PATH = '/nonexistent/chrome';
+  try { await expect(renderProduct(sample, mkdtempSync(join(tmpdir(), 'acr-r-')))).rejects.toThrow(BrowserMissingError); }
+  finally { process.env.CHROMIUM_PATH = prev; }
+});

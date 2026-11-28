@@ -12,6 +12,7 @@ import { make } from './agents/maker';
 import { list } from './agents/lister';
 import { systemPrompt } from './agents/prompts';
 import type { ProductSpec } from './products/spec';
+import { BrowserMissingError } from './products/render';
 
 export class RunInProgressError extends Error { constructor() { super('A run is already going'); this.name = 'RunInProgressError'; } }
 
@@ -24,7 +25,7 @@ export const isRunning = () => active;
 export function recoverStaleRuns(repo: Repo): number { return repo.failRunningRuns('server restarted'); }
 
 /** Errors that end the whole run; anything else only skips the current item. */
-const fatal = (e: unknown) => e instanceof CapReachedError || e instanceof MissingKeyError || e instanceof BadKeyError;
+const fatal = (e: unknown) => e instanceof CapReachedError || e instanceof MissingKeyError || e instanceof BadKeyError || e instanceof BrowserMissingError;
 
 export async function runPipeline(deps: PipelineDeps): Promise<{ runId: number; drafts: number[] }> {
   if (active || deps.repo.runningRun()) throw new RunInProgressError();

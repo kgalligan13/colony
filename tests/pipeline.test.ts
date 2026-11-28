@@ -104,3 +104,12 @@ test('recoverStaleRuns marks open runs failed', () => {
   expect(recoverStaleRuns(repo)).toBe(1);
   expect(repo.getRun(id)).toMatchObject({ status: 'failed', reason: 'server restarted' });
 });
+
+test('a missing browser stops the run instead of paying for every idea', async () => {
+  const { BrowserMissingError } = await import('../server/products/render');
+  const { deps, events } = setup();
+  agents.make.mockRejectedValue(new BrowserMissingError());
+  await runPipeline(deps);
+  expect(agents.make).toHaveBeenCalledTimes(1);
+  expect(events.at(-1)).toMatchObject({ type: 'run', state: 'failed', reason: expect.stringContaining('npx playwright install chromium') });
+});
