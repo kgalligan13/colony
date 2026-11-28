@@ -70,6 +70,15 @@ function proposalCard(p: ShopifyProposal): HTMLElement {
     try { await api.approveProposal(p.id); toast(p.kind === 'draft' ? 'Hidden in Shopify.' : 'Updated in Shopify.'); }
     catch (e) { toast((e as Error).message); yes.disabled = false; }
   };
+  if (p.kind !== 'cleanup') {
+    const no = btn(p.kind === 'draft' ? 'Keep it for sale' : 'No thanks', 'no');
+    actions.append(no);
+    no.onclick = async () => {
+      no.disabled = true;
+      try { await api.dismissProposal(p.id); toast(p.kind === 'draft' ? 'Kept for sale.' : 'Price left as it is.'); }
+      catch (e) { toast((e as Error).message); no.disabled = false; }
+    };
+  }
   if (p.kind === 'cleanup') {
     const no = btn('Send back', 'no');
     actions.append(no);
@@ -87,7 +96,7 @@ function proposalCard(p: ShopifyProposal): HTMLElement {
 }
 
 // ---------- Marketing tab ----------
-const KIND_TITLE: Record<string, string> = { pin: 'Pinterest pins', slideshow: 'Photo slideshows (TikTok / Instagram)', google_title: 'Google Shopping titles', ad: 'Ad text', outreach: 'Messages to dog creators' };
+const KIND_TITLE: Record<string, string> = { pin: 'Pinterest pins', slideshow: 'Photo slideshows (TikTok / Instagram)', google_title: 'Google Shopping titles', ad: 'Ad text', outreach: 'Messages to pet creators' };
 const FIELD_LABEL: Record<string, string> = { title: 'Title', description: 'Description', board: 'Board', link: 'Link', imageUrl: 'Photo', slides: 'Slides', caption: 'Caption',
   hashtags: 'Hashtags', imageUrls: 'Photos', suggested: 'Suggested title', current: 'Current title', primaryText: 'Primary text', headline: 'Headline', message: 'Message', product: 'Product' };
 

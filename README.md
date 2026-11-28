@@ -69,16 +69,16 @@ In live mode, sales are pulled from Etsy before each daily run.
 
 ## Shopify mode
 
-The agents also look after your Shopify store (built for a CJ Dropshipping store, where the CJ cost already includes shipping).
+The agents also look after your Shopify store (built for a CJ Dropshipping store, where the CJ cost already includes shipping). Tell the agents what the store sells in **Settings → Shopify → What the store sells**; change it whenever the store changes direction.
 
 **Connect it once.** In Shopify admin open Settings → Apps → Develop apps (or the Dev Dashboard if Shopify sends you there) and create an app called "Agent Control Room". Give it these Admin API scopes: `read_products`, `write_products`, `read_orders`, `read_inventory`, `read_online_store_pages`, `read_legal_policies`, `read_shipping`. Install it, copy the Admin API access token, and paste it in **Settings → Shopify → Save token**, then press **Test connection**. The token stays in `data/secrets.json` on your computer and is never shown again.
 
 **What happens on its own:**
 
-- **New products get tidied.** On every run, products you imported after connecting are checked. Lister writes a clean title, description, tags, search title and option names, and you approve or send back each one under **Waiting for your OK**. On approval, the price is set to 2.3 × the CJ cost (rounded up to .99).
-- **Every Monday:** Analyst writes a sales report, prices are adjusted, Scout suggests new products with CJ search links, and Marketer prepares a pack of Pinterest pins, photo slideshows for TikTok and Instagram, Google Shopping titles, ad text and messages to dog creators. Open the **Marketing** and **Reports** tabs to see them. A text copy of each pack is saved in the `marketing` folder.
+- **New products get tidied.** On every run, products you imported after connecting are checked. Lister writes a clean title, description, tags, search title and option names, and you approve or send back each one under **Waiting for your OK**. On approval, a price below 2.3 × the CJ cost is raised to that (rounded up to .99); a price already above it is kept. Press **Tidy my current products** in Settings to have products you listed before connecting reviewed the same way.
+- **Every Monday:** Analyst writes a sales report, prices are adjusted, Scout suggests new products with CJ search links, and Marketer prepares a pack of Pinterest pins, photo slideshows for TikTok and Instagram, Google Shopping titles, ad text and messages to pet creators. Open the **Marketing** and **Reports** tabs to see them. A text copy of each pack is saved in the `marketing` folder.
 
-**Pricing limits.** Agents never price below 1.8 × cost, never change a price by more than 25% in a week, and never go above your price ceiling ($120 by default). A product that can't be sold profitably under the ceiling becomes a "Hide this product?" card instead. Every change is listed in **Reports** with an **Undo** button. Turn off **Let agents set prices** in Settings to have every price change wait for your OK instead.
+**Pricing limits.** Agents never price below 1.8 × cost, never change a price by more than 25% in a week, and never go above your price ceiling ($120 by default). A product that can't be sold profitably under the ceiling becomes a "Hide this product?" card instead (press **Keep it for sale** to say no). Every change is listed in **Reports** with an **Undo** button; Undo works on the latest change for an item, as long as nobody changed that price in Shopify since. Turn off **Let agents set prices** in Settings to have every price change wait for your OK instead.
 
 **Talking to them.** Use the Etsy / Shopify switch above the chat to choose which store you're talking about. Marketer and Support always talk about Shopify. To answer a customer, click Support, paste their message, and copy the reply. Support can look up an order's shipping status and your refund and shipping policies. It never sees your address or customers' payment details.
 

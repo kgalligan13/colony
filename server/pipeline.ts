@@ -14,13 +14,13 @@ import { systemPrompt } from './agents/prompts';
 import type { ProductSpec } from './products/spec';
 import { BrowserMissingError } from './products/render';
 import type { ShopifyApi } from './shopify/client';
-import { shopifyCleanup, weeklyJobs, isShopifyDown } from './shopify/run';
+import { shopifyCleanup, weeklyJobs, isShopifyDown, isFatal } from './shopify/run';
 
 export class RunInProgressError extends Error { constructor() { super('A run is already going'); this.name = 'RunInProgressError'; } }
 
 export interface PipelineDeps { llm: Llm; repo: Repo; bus: EventBus; productsDir: string; shopify?: ShopifyApi; marketingDir?: string; now?: () => Date }
 export type RunStep = 'cleanup' | 'weekly' | 'etsy';
-export interface RunOpts { steps?: RunStep[]; forceWeekly?: boolean }
+export interface RunOpts { steps?: RunStep[]; forceWeekly?: boolean; includeExisting?: boolean }
 
 let active = false;
 export const isRunning = () => active;
@@ -60,11 +60,12 @@ export async function runPipeline(deps: PipelineDeps, opts: RunOpts = {}): Promi
       const ctx = { llm, repo, bus, shopify: deps.shopify, now, marketingDir: deps.marketingDir ?? 'marketing' };
       try {
         const shopName = await deps.shopify.shopName();
-        if (steps.includes('cleanup')) await shopifyCleanup(ctx, shopName);
+        if (steps.includes('cleanup')) await shopifyCleanup(ctx, shopName, !!opts.includeExisting);
         if (steps.includes('weekly') && (now.getDay() === 1 || opts.forceWeekly)) await weeklyJobs(ctx, shopName);
       } catch (e) {
-        if (!isShopifyDown(e)) throw e;
-        log((e as Error).message);
+        // Only an out-of-budget or API-key problem stops the run; any Shopify trouble is logged and Etsy goes on.
+        if (isFatal(e)) throw e;
+        log(isShopifyDown(e) ? (e as Error).message : `Shopify work skipped this run: ${(e as Error).message}`);
       }
     }
     if (!steps.includes('etsy')) { repo.finishRun(runId, 'finished'); return { runId, drafts }; }

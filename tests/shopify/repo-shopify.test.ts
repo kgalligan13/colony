@@ -10,8 +10,9 @@ test('shopify settings defaults and nested merge', () => {
   const r = repo();
   const s = getSettings(r);
   expect(s.capUsd).toBe(5);
-  expect(s.shopify).toEqual({ domain: 'w7x0g3-pg.myshopify.com', multiplier: 2.3, floor: 1.8, ceilingUsd: 120, autoPricing: true,
-    tagAllowlist: ['senior-comfort', 'calm-cozy', 'dog-bed', 'dog-steps', 'dog-enrichment'], feePct: 3, feeFixedUsd: 0.3, connectedAt: null });
+  expect(s.shopify).toEqual({ domain: 'w7x0g3-pg.myshopify.com', niche: 'pet grooming products for cats and dogs, led by a steam grooming brush',
+    multiplier: 2.3, floor: 1.8, ceilingUsd: 120, autoPricing: true,
+    tagAllowlist: ['steam-brush', 'pet-grooming', 'cat-grooming', 'dog-grooming', 'deshedding'], feePct: 3, feeFixedUsd: 0.3, connectedAt: null });
   setSettings(r, { shopify: { ...s.shopify, multiplier: 2.5 } });
   expect(getSettings(r).shopify.multiplier).toBe(2.5);
   expect(getSettings(r).shopify.floor).toBe(1.8);

@@ -25,10 +25,10 @@ export interface CleanupChange {
 
 const PRODUCT_FIELDS = `id title handle status createdAt productType tags descriptionHtml seo { title description }
   options { id name optionValues { id name } }
-  variants(first: 100) { nodes { id title price inventoryItem { unitCost { amount } } } }
-  media(first: 20) { nodes { ... on MediaImage { image { url } } } }`;
+  variants(first: 50) { nodes { id title price inventoryItem { unitCost { amount } } } }
+  media(first: 10) { nodes { ... on MediaImage { image { url } } } }`;
 const ORDER_FIELDS = `name createdAt totalPriceSet { shopMoney { amount } } displayFulfillmentStatus
-  lineItems(first: 50) { nodes { quantity title product { id } originalUnitPriceSet { shopMoney { amount } } } }
+  lineItems(first: 25) { nodes { quantity title product { id } originalUnitPriceSet { shopMoney { amount } } } }
   fulfillments { trackingInfo { company number url } }`;
 const PUBLIC_POLICY_TYPES = new Set(['REFUND_POLICY', 'SHIPPING_POLICY', 'TERMS_OF_SERVICE']);
 
@@ -51,29 +51,35 @@ const toOrder = (n: any): ShopOrder => ({
   tracking: (n.fulfillments ?? []).flatMap((f: any) => (f.trackingInfo ?? []).map((t: any) => ({ company: t.company ?? null, number: t.number ?? null, url: t.url ?? null }))),
 });
 
-export function createShopify(cfg: { domain: string | (() => string); token: () => string | null }, fetchFn: typeof fetch = fetch) {
+export function createShopify(cfg: { domain: string | (() => string); token: () => string | null }, fetchFn: typeof fetch = fetch, retryDelayMs = 2000) {
   async function gql<T = any>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
     const token = cfg.token();
     if (!token) throw new ShopifyNotConnectedError();
     const domain = typeof cfg.domain === 'function' ? cfg.domain() : cfg.domain;
-    const res = await fetchFn(`https://${domain}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': token }, body: JSON.stringify({ query, variables }),
-    });
-    if (res.status === 401 || res.status === 403) throw new ShopifyAuthError();
-    const json: any = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(`Shopify error ${res.status}`);
-    if (json.errors?.length) throw new Error(`Shopify: ${json.errors[0].message ?? JSON.stringify(json.errors[0])}`);
-    return json.data as T;
+    // Shopify limits how much work one query may ask for and how fast; when it says "busy", wait and try again.
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetchFn(`https://${domain}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': token }, body: JSON.stringify({ query, variables }),
+      });
+      if (res.status === 401 || res.status === 403) throw new ShopifyAuthError();
+      const json: any = await res.json().catch(() => ({}));
+      const throttled = res.status === 429 || (json.errors ?? []).some((e: any) => e?.extensions?.code === 'THROTTLED' || /throttled/i.test(e?.message ?? ''));
+      if (throttled && attempt < 3) { await new Promise(r => setTimeout(r, retryDelayMs * (attempt + 1))); continue; }
+      if (!res.ok) throw new Error(`Shopify error ${res.status}`);
+      if (json.errors?.length) throw new Error(`Shopify: ${json.errors[0].message ?? JSON.stringify(json.errors[0])}`);
+      return json.data as T;
+    }
   }
   const check = (payload: any) => {
     const errs = payload?.userErrors ?? payload?.mediaUserErrors ?? [];
     if (errs.length) throw new ShopifyUserError(errs.map((e: any) => e.message).join('; '));
   };
-  async function paged<T>(field: string, nodeFields: string, query: string, map: (n: any) => T): Promise<T[]> {
+  // Small pages keep each query well under Shopify's 1000-point cost limit.
+  async function paged<T>(field: string, nodeFields: string, query: string, map: (n: any) => T, pageSize: number): Promise<T[]> {
     const out: T[] = [];
     let after: string | null = null;
     do {
-      const d: any = await gql(`query($query: String, $after: String) { ${field}(first: 100, after: $after, query: $query) { nodes { ${nodeFields} } pageInfo { hasNextPage endCursor } } }`, { query, after });
+      const d: any = await gql(`query($query: String, $after: String) { ${field}(first: ${pageSize}, after: $after, query: $query) { nodes { ${nodeFields} } pageInfo { hasNextPage endCursor } } }`, { query, after });
       out.push(...d[field].nodes.map(map));
       after = d[field].pageInfo.hasNextPage ? d[field].pageInfo.endCursor : null;
     } while (after);
@@ -83,10 +89,11 @@ export function createShopify(cfg: { domain: string | (() => string); token: () 
   return {
     async shopName(): Promise<string> { return (await gql('{ shop { name } }')).shop.name; },
 
-    productsToClean(createdAfterIso: string, markerTag: string): Promise<ShopProduct[]> {
-      return paged('products', PRODUCT_FIELDS, `created_at:>'${createdAfterIso}' -tag:${markerTag} -status:archived`, toProduct);
+    /** Products not yet tidied. With a date, only ones created after it; with null, every product (the "tidy my current products" button). */
+    productsToClean(createdAfterIso: string | null, markerTag: string): Promise<ShopProduct[]> {
+      return paged('products', PRODUCT_FIELDS, `${createdAfterIso ? `created_at:>'${createdAfterIso}' ` : ''}-tag:${markerTag} -status:archived`, toProduct, 5);
     },
-    allProducts(): Promise<ShopProduct[]> { return paged('products', PRODUCT_FIELDS, 'status:active', toProduct); },
+    allProducts(): Promise<ShopProduct[]> { return paged('products', PRODUCT_FIELDS, 'status:active', toProduct, 5); },
 
     async getProduct(gid: string): Promise<ShopProduct | null> {
       const d = await gql(`query($id: ID!) { product(id: $id) { ${PRODUCT_FIELDS} } }`, { id: gid });
@@ -109,6 +116,11 @@ export function createShopify(cfg: { domain: string | (() => string); token: () 
       check(t.tagsAdd);
     },
 
+    async addTags(gid: string, tags: string[]): Promise<void> {
+      const t = await gql(`mutation($id: ID!, $tags: [String!]!) { tagsAdd(id: $id, tags: $tags) { node { id } userErrors { field message } } }`, { id: gid, tags });
+      check(t.tagsAdd);
+    },
+
     async setPrices(productGid: string, prices: { variantId: string; price: string }[]): Promise<void> {
       const d = await gql(`mutation($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
         productVariantsBulkUpdate(productId: $productId, variants: $variants) { productVariants { id } userErrors { field message } } }`, {
@@ -122,12 +134,16 @@ export function createShopify(cfg: { domain: string | (() => string); token: () 
       check(d.productUpdate);
     },
 
-    ordersSince(iso: string): Promise<ShopOrder[]> { return paged('orders', ORDER_FIELDS, `created_at:>'${iso}'`, toOrder); },
+    ordersSince(iso: string): Promise<ShopOrder[]> { return paged('orders', ORDER_FIELDS, `created_at:>'${iso}'`, toOrder, 10); },
 
     async findOrder(name: string): Promise<ShopOrder | null> {
-      const n = '#' + name.replace(/^#/, '').trim();
-      const d = await gql(`query($query: String) { orders(first: 1, query: $query) { nodes { ${ORDER_FIELDS} } pageInfo { hasNextPage endCursor } } }`, { query: `name:${n}` });
-      return d.orders.nodes[0] ? toOrder(d.orders.nodes[0]) : null;
+      // Digits only, quoted, and an exact match, so text from a customer message can't widen the search to someone else's order.
+      const digits = name.trim().replace(/^#/, '');
+      if (!/^\d{1,12}$/.test(digits)) return null;
+      const n = `#${digits}`;
+      const d = await gql(`query($query: String) { orders(first: 1, query: $query) { nodes { ${ORDER_FIELDS} } } }`, { query: `name:"${n}"` });
+      const o = d.orders.nodes[0];
+      return o && o.name === n ? toOrder(o) : null;
     },
 
     async storeInfo(): Promise<{ policies: { title: string; body: string }[]; pages: { title: string; body: string }[]; shippingRates: string[] }> {

@@ -9,7 +9,7 @@ const GREETING: Record<AgentId, string> = {
   maker: 'Hi, I’m Maker. I design the printables and photos. Tell me what styles you like.',
   lister: 'Hi, I’m Lister. I write titles, tags and descriptions. Ask me about pricing or search.',
   analyst: 'Hi, I’m Analyst. I check what sold and why. Ask me how things are going.',
-  marketer: 'Hi, I’m the Marketer. Every Monday I prepare your posts for PawsEase. Ask me for pins, slideshows or ad text anytime.',
+  marketer: 'Hi, I’m the Marketer. Every Monday I prepare your posts and ad text for the Shopify store. Ask me for pins, slideshows or ad text anytime.',
   support: 'Hi, I’m Support. Paste a customer’s message and I’ll draft a reply you can send.',
   hub: 'Hi, I’m the Coordinator. Tell me what you want and I’ll pass it to the right agent.',
 };

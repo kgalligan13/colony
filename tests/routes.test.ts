@@ -222,14 +222,16 @@ describe('shopify routes', () => {
     await app.inject({ method: 'PUT', url: '/api/secrets/anthropic', payload: { key: 'sk-ant-x' } });
     expect((await post(app, '/api/weekly/run')).statusCode).toBe(202);
     expect((await post(app, '/api/shopify/check')).statusCode).toBe(202);
-    expect(seen).toEqual([{ steps: ['weekly'], forceWeekly: true }, { steps: ['cleanup'] }]);
+    expect((await post(app, '/api/shopify/check', { existing: true })).statusCode).toBe(202);
+    expect(seen).toEqual([{ steps: ['weekly'], forceWeekly: true }, { steps: ['cleanup'], includeExisting: false }, { steps: ['cleanup'], includeExisting: true }]);
     setRunning(true);
     expect((await post(app, '/api/weekly/run')).statusCode).toBe(409);
   });
 
   test('marketing items can be listed and marked posted; price changes can be undone', async () => {
     const calls: any[] = [];
-    const { app, repo } = setup({ shopify: shopify({ setPrices: async (...a: any[]) => { calls.push(a); } }) });
+    const { app, repo } = setup({ shopify: shopify({ setPrices: async (...a: any[]) => { calls.push(a); },
+      getProduct: async () => ({ id: 'p', title: 'Brush', variants: [{ id: 'v', title: '', price: '22.00', unitCost: null }] }) }) });
     repo.insertContentItems('2026-W49', [{ kind: 'pin', payload: { title: 'T' } }]);
     const items = (await app.inject({ method: 'GET', url: '/api/marketing' })).json();
     expect(items.week).toBe('2026-W49');

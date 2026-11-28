@@ -94,12 +94,14 @@
       <div class="row"><input id="shopify-token" type="password" autocomplete="off" placeholder="Admin API access token"><button class="btn primary" id="shopify-save" type="button">Save token</button><button class="btn" id="shopify-test" type="button">Test connection</button></div>
       <div class="grid2">
         <label for="shopify-domain">Store address<input id="shopify-domain" placeholder="yourstore.myshopify.com"></label>
+        <label for="shopify-niche">What the store sells<input id="shopify-niche" maxlength="200" placeholder="pet grooming products for cats and dogs"></label>
         <label for="shopify-mult">Starting price (× cost)<input id="shopify-mult" type="number" min="1.8" max="5" step="0.1"></label>
         <label for="shopify-floor">Lowest price (× cost)<input id="shopify-floor" type="number" min="1.5" max="3" step="0.1"></label>
         <label for="shopify-ceiling">Price ceiling (USD)<input id="shopify-ceiling" type="number" min="20" max="1000" step="5"></label>
       </div>
+      <label for="shopify-tags">Tags the agents may use (comma separated)<input id="shopify-tags" placeholder="steam-brush, cat-grooming, dog-grooming"></label>
       <label class="switch" for="shopify-auto"><input id="shopify-auto" type="checkbox"> Let agents set prices (within the limits above, at most 25% a week, with Undo)</label>
-      <div class="row"><button class="btn" id="shopify-settings-save" type="button">Save Shopify settings</button><button class="btn" id="shopify-check" type="button">Check Shopify now</button><button class="btn" id="weekly-run" type="button">Run weekly now</button></div>
+      <div class="row"><button class="btn" id="shopify-settings-save" type="button">Save Shopify settings</button><button class="btn" id="shopify-check" type="button">Check Shopify now</button><button class="btn" id="shopify-tidy" type="button">Tidy my current products</button><button class="btn" id="weekly-run" type="button">Run weekly now</button></div>
     </section>
     <section>
       <h3>Etsy</h3>

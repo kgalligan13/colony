@@ -18,6 +18,8 @@ export function fillSettings(s: UiState) {
   const sh = s.settings.shopify;
   $('shopify-status').textContent = s.shopifyConnected ? 'A Shopify token is saved. Paste a new one to replace it.' : 'Not connected yet. Follow the steps below.';
   $<HTMLInputElement>('shopify-domain').value = sh.domain;
+  $<HTMLInputElement>('shopify-niche').value = sh.niche;
+  $<HTMLInputElement>('shopify-tags').value = sh.tagAllowlist.join(', ');
   $<HTMLInputElement>('shopify-mult').value = String(sh.multiplier);
   $<HTMLInputElement>('shopify-floor').value = String(sh.floor);
   $<HTMLInputElement>('shopify-ceiling').value = String(sh.ceilingUsd);
@@ -49,10 +51,13 @@ export function wireSettings(refresh: () => Promise<void>) {
   $('shopify-test').onclick = async () => { try { const r = await api.testShopify(); toast(`Connected to ${r.shopName}`); } catch (e) { toast((e as Error).message); } };
   $('shopify-settings-save').onclick = guard(() => api.saveSettings({ shopify: {
     domain: $<HTMLInputElement>('shopify-domain').value.trim().toLowerCase(),
+    niche: $<HTMLInputElement>('shopify-niche').value.trim(),
+    tagAllowlist: $<HTMLInputElement>('shopify-tags').value.split(',').map(t => t.trim().toLowerCase().replace(/\s+/g, '-')).filter(Boolean),
     multiplier: Number($<HTMLInputElement>('shopify-mult').value), floor: Number($<HTMLInputElement>('shopify-floor').value),
     ceilingUsd: Number($<HTMLInputElement>('shopify-ceiling').value), autoPricing: $<HTMLInputElement>('shopify-auto').checked,
   } } as any), 'Shopify settings saved');
   $('shopify-check').onclick = async () => { try { await api.checkShopify(); toast('Checking Shopify for new products'); } catch (e) { toast((e as Error).message); } };
+  $('shopify-tidy').onclick = async () => { try { await api.checkShopify(true); toast('Lister is reviewing your current products. Cards will appear under Waiting for your OK.'); } catch (e) { toast((e as Error).message); } };
   $('weekly-run').onclick = async () => { try { await api.runWeekly(); toast('Weekly report, prices, ideas and marketing pack started'); } catch (e) { toast((e as Error).message); } };
   const q = new URLSearchParams(location.search).get('etsy');
   if (q) { toast(q === 'connected' ? 'Etsy connected' : 'Etsy connection failed. Check the details and try again.'); history.replaceState(null, '', '/'); }

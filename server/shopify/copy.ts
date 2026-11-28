@@ -16,3 +16,19 @@ export function assertCleanCopy(text: string): void {
   const hit = findBannedPhrase(text);
   if (hit) throw new CopyRuleError(`Not allowed in our copy: "${hit}" (no health claims, fake reviews or fake urgency)`);
 }
+
+const ALLOWED_TAGS = new Set(['p', 'ul', 'ol', 'li', 'strong', 'em', 'b', 'i', 'br', 'h3', 'h4']);
+/** Keeps only simple formatting tags with no attributes; drops scripts, styles, iframes, links and everything else. */
+export function sanitizeHtml(html: string): string {
+  return html
+    .replace(/<(script|style|iframe|object|embed|template)[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<\/?([a-z][a-z0-9]*)\b[^>]*>/gi, (tag, name: string) => {
+      const n = name.toLowerCase();
+      if (!ALLOWED_TAGS.has(n)) return '';
+      if (n === 'br') return '<br>';
+      return tag.startsWith('</') ? `</${n}>` : `<${n}>`;
+    })
+    .replace(/<(?![a-z/])/gi, '&lt;')
+    .trim();
+}

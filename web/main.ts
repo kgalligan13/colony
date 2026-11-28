@@ -32,7 +32,6 @@ function render() {
   renderActivity(state);
   renderApprovals(state);
   renderProposals(state);
-  $('appr-count').textContent = String(state.drafts.length + state.proposals.length);
   renderChat(state, selected, typing, store);
 }
 

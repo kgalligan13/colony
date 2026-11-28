@@ -5,7 +5,7 @@ import type { Llm } from '../../llm/client';
 import type { ContentItem, ContentKind } from '../../types';
 import type { ShopProduct } from '../../shopify/client';
 import { findBannedPhrase } from '../../shopify/copy';
-import { systemPrompt } from '../prompts';
+import { systemPrompt, shopOf, type ShopRef } from '../prompts';
 import { trimAtWord } from './lister';
 import type { WeeklyReport } from './analyst';
 
@@ -19,7 +19,7 @@ const Out = z.object({
 export type PackItem = { kind: ContentKind; payload: Record<string, unknown> };
 
 /** The weekly content pack. Prepared for the owner to post by hand; nothing is published. */
-export async function contentPack(llm: Llm, products: ShopProduct[], report: WeeklyReport | null, shopName: string, domain: string,
+export async function contentPack(llm: Llm, products: ShopProduct[], report: WeeklyReport | null, shopName: string | ShopRef, domain: string,
   instructions: string[], log: (t: string) => void): Promise<PackItem[]> {
   const active = products.filter(p => p.status === 'ACTIVE');
   const byHandle = new Map(active.map(p => [p.handle, p]));
@@ -29,7 +29,7 @@ export async function contentPack(llm: Llm, products: ShopProduct[], report: Wee
 
   const { parsed } = await llm.run({
     agent: 'marketer', system: systemPrompt('marketer', instructions, 'shopify', shopName), schema: Out, maxTokens: 16000,
-    messages: [{ role: 'user', content: `Prepare this week's marketing pack for ${shopName}. The owner can't film videos, so everything uses the store's photos.
+    messages: [{ role: 'user', content: `Prepare this week's marketing pack for ${shopOf(shopName).name}, a store selling ${shopOf(shopName).niche}. The owner can't film videos, so everything uses the store's photos.
 
 Products (use only these handles, IDs and image URLs):
 ${active.map(p => `- ${p.title} | handle ${p.handle} | id ${p.id} | from $${p.variants[0]?.price ?? '?'} | images: ${p.imageUrls.slice(0, 6).join(' ')}`).join('\n')}
@@ -37,8 +37,8 @@ Featured this week: ${featured.map(p => p.title).join(', ')}
 
 Make: 10 Pinterest pins (title ≤100, description ≤500, one image URL, a board name, product handle); 4 TikTok/Instagram photo slideshows
 (5 short slide texts, caption, up to 10 hashtags, 3-5 image URLs of one product, product handle); a better Google Shopping title for every product
-(≤150 characters, how people search); 3 ad texts for each featured product (primary text ≤125, headline ≤40); 3 friendly messages to small dog
-creators offering a free product for an honest video (≤600). Real situations only: no invented reviews, stories presented as true, health claims or fake discounts.` }],
+(≤150 characters, how people search); 3 ad texts for each featured product (primary text ≤125, headline ≤40); 3 friendly messages to small pet
+creators (cat or dog accounts that fit the products) offering a free product for an honest video (≤600). Real situations only: no invented reviews, stories presented as true, health claims or fake discounts.` }],
   });
   const o = parsed!;
   const items: PackItem[] = [];

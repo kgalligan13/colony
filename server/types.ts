@@ -6,10 +6,11 @@ export type Mode = 'practice' | 'live';
 export type Effort = 'low' | 'medium' | 'high';
 export type DraftStatus = 'pending' | 'approved' | 'sent_back' | 'exported' | 'published' | 'failed';
 
-export interface ShopifySettings { domain: string; multiplier: number; floor: number; ceilingUsd: number; autoPricing: boolean; tagAllowlist: string[]; feePct: number; feeFixedUsd: number; connectedAt: string | null }
+export const DEFAULT_NICHE = 'pet grooming products for cats and dogs, led by a steam grooming brush';
+export interface ShopifySettings { domain: string; niche: string; multiplier: number; floor: number; ceilingUsd: number; autoPricing: boolean; tagAllowlist: string[]; feePct: number; feeFixedUsd: number; connectedAt: string | null }
 export interface Settings { mode: Mode; capUsd: number; model: string; effort: Effort; runTime: string; shopify: ShopifySettings }
 export type ProposalKind = 'cleanup' | 'draft' | 'price';
-export interface ShopifyProposal { id: number; kind: ProposalKind; productGid: string; productTitle: string; before: unknown; after: unknown; status: 'pending' | 'approved' | 'sent_back' | 'failed'; note: string | null; error: string | null }
+export interface ShopifyProposal { id: number; kind: ProposalKind; productGid: string; productTitle: string; before: unknown; after: unknown; status: 'pending' | 'approved' | 'sent_back' | 'failed' | 'dismissed'; note: string | null; error: string | null }
 export interface PriceChange { id: number; productGid: string; variantGid: string; oldPrice: string; newPrice: string; reason: string; at: string; undone: boolean }
 export type ContentKind = 'pin' | 'slideshow' | 'google_title' | 'ad' | 'outreach';
 export interface ContentItem { id: number; week: string; kind: ContentKind; payload: Record<string, unknown>; posted: boolean }

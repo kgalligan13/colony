@@ -7,6 +7,7 @@ import type { EventBus } from './events';
 import { AGENT_IDS, type AgentId, type StoreId } from './types';
 import type { ShopifyApi } from './shopify/client';
 import { systemPrompt } from './agents/prompts';
+import { getSettings } from './settings';
 
 export const CAP_REPLY = "I've hit today's spending limit. Raise it in Settings or talk to me tomorrow.";
 const HISTORY = 20;
@@ -113,7 +114,7 @@ export async function chatWithAgent(deps: { llm: Llm; repo: Repo; bus: EventBus;
       if (!deps.shopify) throw new Error('Shopify is not set up in this app');
       const shopName = await deps.shopify.shopName().catch(() => 'the store');
       const proposals = repo.listProposals('pending');
-      system = systemPrompt(agent, repo.activeInstructions(agent, 'shopify'), 'shopify', shopName)
+      system = systemPrompt(agent, repo.activeInstructions(agent, 'shopify'), 'shopify', { name: shopName, niche: getSettings(repo).shopify.niche })
         + `\n\nYou are chatting with the owner of ${shopName} in the control room. Keep replies short (2-4 sentences) and plain.`
         + (proposals.length ? `\nChanges waiting for the owner: ${proposals.map(p => `"${p.productTitle}"`).join(', ')}.` : '')
         + (agent === 'support' ? `\nThe owner pastes customer messages. Draft a reply the owner can copy and send: short, kind, only promising what the policies say, signed "${shopName}". Never ask for or repeat personal details.` : '')

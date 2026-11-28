@@ -106,3 +106,33 @@ test('sent-back proposals are re-proposed with the note', async () => {
   expect(repo.getProposal(id)?.status).toBe('failed');
   expect(repo.listProposals('pending')).toHaveLength(1);
 });
+
+test('any other Shopify error is logged and the Etsy run still happens', async () => {
+  const { deps, repo, events } = setup(TUESDAY, { productsToClean: async () => { throw new Error('Shopify error 503'); } });
+  await runPipeline(deps);
+  expect(events.some(e => e.type === 'log' && e.text.includes('Shopify work skipped this run: Shopify error 503'))).toBe(true);
+  expect(repo.listDrafts('pending')).toHaveLength(1);
+});
+
+test('a product already repriced this week is not repriced again by a second weekly run', async () => {
+  const seller = { ...product, createdAt: '2026-09-01T00:00:00Z' };
+  const prices: string[] = [];
+  const { deps, repo } = setup(new Date(), { allProducts: async () => [seller], setPrices: async (_g: string, p: any[]) => { prices.push(p[0].price); } });
+  shop.weeklyReport.mockResolvedValue({ ...report, units7: { [seller.id]: 5 }, units28: { [seller.id]: 9 } });
+  await runPipeline(deps, { steps: ['weekly'], forceWeekly: true });
+  const after1 = prices.length;
+  expect(after1).toBe(1);
+  // simulate a cut-off run that never saved its "done" marker
+  (repo as any).db.prepare("DELETE FROM weekly_outputs WHERE piece='repricing'").run();
+  await runPipeline(deps, { steps: ['weekly'], forceWeekly: true });
+  expect(prices.length).toBe(after1);
+});
+
+test('a send-back note survives when revising fails', async () => {
+  const { deps, repo } = setup(TUESDAY, { productsToClean: async () => [] });
+  const id = repo.insertProposal({ kind: 'cleanup', productGid: product.id, productTitle: 'New Bed', before: product, after: {} });
+  repo.updateProposal(id, { status: 'sent_back', note: 'mention cats' });
+  shop.proposeCleanup.mockRejectedValueOnce(new Error('model output was invalid'));
+  await runPipeline(deps);
+  expect(repo.getProposal(id)).toMatchObject({ status: 'sent_back', note: 'mention cats' });
+});

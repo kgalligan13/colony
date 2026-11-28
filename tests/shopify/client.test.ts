@@ -65,6 +65,20 @@ test('setPrices sends string prices in one bulk update', async () => {
   expect(f.calls[0].variables.variants).toEqual([{ id: 'gid://shopify/ProductVariant/7', price: '19.99' }]);
 });
 
+test('findOrder only accepts digits and exact matches', async () => {
+  const order = (name: string) => ({ name, createdAt: '2026-11-20T00:00:00Z', totalPriceSet: { shopMoney: { amount: '30.00' } }, displayFulfillmentStatus: 'FULFILLED', lineItems: { nodes: [] }, fulfillments: [] });
+  const none = fake([]);
+  expect(await api(none.fn).findOrder('1 OR status:open')).toBeNull();
+  expect(none.calls).toHaveLength(0);
+  const other = fake([{ json: { data: { orders: { nodes: [order('#2002')] } } } }]);
+  expect(await api(other.fn).findOrder('1001')).toBeNull();
+});
+
+test('a throttled request is retried', async () => {
+  const f = fake([{ json: { errors: [{ message: 'Throttled', extensions: { code: 'THROTTLED' } }] } }, { json: { data: { shop: { name: 'PawsEase' } } } }]);
+  expect(await createShopify({ domain: 'x.myshopify.com', token: () => 'shpat_x' }, f.fn, 1).shopName()).toBe('PawsEase');
+});
+
 test('ordersSince follows pages; findOrder normalises the number', async () => {
   const order = (name: string) => ({ name, createdAt: '2026-11-20T00:00:00Z', totalPriceSet: { shopMoney: { amount: '30.00' } }, displayFulfillmentStatus: 'FULFILLED',
     lineItems: { nodes: [{ quantity: 1, title: 'Bed', product: { id: 'gid://shopify/Product/1' }, originalUnitPriceSet: { shopMoney: { amount: '30.00' } } }] },
@@ -82,7 +96,7 @@ test('ordersSince follows pages; findOrder normalises the number', async () => {
   for (const n of ['1001', '#1001']) {
     const g = fake([{ json: { data: { orders: { nodes: [order('#1001')], pageInfo: { hasNextPage: false, endCursor: null } } } } }]);
     await api(g.fn).findOrder(n);
-    expect(g.calls[0].variables.query).toBe('name:#1001');
+    expect(g.calls[0].variables.query).toBe('name:"#1001"');
   }
 });
 

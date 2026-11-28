@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Llm } from '../../llm/client';
 import type { ShopifySettings } from '../../types';
 import type { ShopOrder, ShopProduct, ShopifyApi } from '../../shopify/client';
-import { systemPrompt } from '../prompts';
+import { systemPrompt, shopOf, type ShopRef } from '../prompts';
 
 export interface WeeklyReport {
   week: string; orders7: number; revenue7: number; profit7: number; orders28: number; revenue28: number;
@@ -54,7 +54,7 @@ export function computeReport(orders7: ShopOrder[], orders28: ShopOrder[], produ
     units7: units(orders7), units28, missingCostItems };
 }
 
-export async function weeklyReport(llm: Llm, shopify: Pick<ShopifyApi, 'ordersSince' | 'allProducts'>, s: ShopifySettings, instructions: string[], shopName: string, now = new Date()): Promise<WeeklyReport> {
+export async function weeklyReport(llm: Llm, shopify: Pick<ShopifyApi, 'ordersSince' | 'allProducts'>, s: ShopifySettings, instructions: string[], shopName: string | ShopRef, now = new Date()): Promise<WeeklyReport> {
   const d7 = new Date(now.getTime() - 7 * 86400_000).toISOString();
   const orders28 = await shopify.ordersSince(new Date(now.getTime() - 28 * 86400_000).toISOString());
   const orders7 = orders28.filter(o => o.createdAt >= d7);

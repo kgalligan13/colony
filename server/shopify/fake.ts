@@ -5,11 +5,11 @@ export function createFakeShopify(): ShopifyApi {
   const now = Date.now();
   const products: ShopProduct[] = [
     {
-      id: 'gid://shopify/Product/1', title: 'Pet Bed Dog Mat Calming Round Plush Winter Warm Sleeping Nest', handle: 'calming-dog-bed', status: 'ACTIVE',
-      createdAt: new Date(now - 3600_000).toISOString(), productType: '', tags: [], descriptionHtml: '<p>Material: plush. Size: S M L.</p>',
+      id: 'gid://shopify/Product/1', title: 'Cat Steam Brush Steamy Dog Brush 3 In 1 Electric Spray Cat Hair Brushes For Massage Pet Grooming Comb', handle: 'steam-brush', status: 'ACTIVE',
+      createdAt: new Date(now - 3600_000).toISOString(), productType: 'Dog Beds', tags: [], descriptionHtml: '<p>Material: ABS. Charging: USB. Package: 1pcs/3pcs.</p>',
       seoTitle: null, seoDescription: null,
-      options: [{ id: 'gid://shopify/ProductOption/1', name: 'Color', values: [{ id: 'gid://shopify/ProductOptionValue/1', name: 'grey-L' }] }],
-      variants: [{ id: 'gid://shopify/ProductVariant/1', title: 'grey-L', price: '29.99', unitCost: 12.4 }], imageUrls: [],
+      options: [{ id: 'gid://shopify/ProductOption/1', name: 'Color', values: [{ id: 'gid://shopify/ProductOptionValue/1', name: 'Milk Brown 3pcs / USB' }] }],
+      variants: [{ id: 'gid://shopify/ProductVariant/1', title: 'Milk Brown 3pcs / USB', price: '41.21', unitCost: 13.45 }], imageUrls: [],
     },
     {
       id: 'gid://shopify/Product/2', title: 'Dog Lick Mat Slow Feeder Silicone Suction', handle: 'lick-mat', status: 'ACTIVE',
@@ -24,7 +24,7 @@ export function createFakeShopify(): ShopifyApi {
   const find = (gid: string) => products.find(p => p.id === gid) ?? null;
   return {
     async shopName() { return 'PawsEase (demo)'; },
-    async productsToClean(after: string, marker: string) { return products.filter(p => p.createdAt > after && !p.tags.includes(marker)); },
+    async productsToClean(after: string | null, marker: string) { return products.filter(p => (!after || p.createdAt > after) && !p.tags.includes(marker)); },
     async allProducts() { return products.filter(p => p.status === 'ACTIVE'); },
     async getProduct(gid: string) { const p = find(gid); return p ? structuredClone(p) : null; },
     async applyCleanup(gid: string, c: CleanupChange, addTags: string[]) {
@@ -32,6 +32,7 @@ export function createFakeShopify(): ShopifyApi {
       Object.assign(p, { title: c.title, descriptionHtml: c.descriptionHtml, productType: c.productType, seoTitle: c.seoTitle, seoDescription: c.seoDescription });
       p.tags = [...new Set([...p.tags, ...c.tags, ...addTags])];
     },
+    async addTags(gid: string, tags: string[]) { const p = find(gid); if (p) p.tags = [...new Set([...p.tags, ...tags])]; },
     async setPrices(gid: string, prices: { variantId: string; price: string }[]) {
       const p = find(gid); if (!p) return;
       for (const x of prices) { const v = p.variants.find(v => v.id === x.variantId); if (v) v.price = x.price; }

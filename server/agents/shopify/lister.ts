@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { OutputError, type Llm } from '../../llm/client';
 import type { ShopifySettings } from '../../types';
 import type { CleanupChange, ShopProduct } from '../../shopify/client';
-import { findBannedPhrase } from '../../shopify/copy';
-import { systemPrompt } from '../prompts';
+import { findBannedPhrase, sanitizeHtml } from '../../shopify/copy';
+import { systemPrompt, shopOf, type ShopRef } from '../prompts';
 
 const Out = z.object({
   title: z.string(), descriptionHtml: z.string(), productType: z.string(), tags: z.array(z.string()), seoTitle: z.string(), seoDescription: z.string(),
@@ -25,7 +25,7 @@ function tidy(o: z.infer<typeof Out>, p: ShopProduct, s: ShopifySettings): Clean
     .map(r => ({ optionId: r.optionId, ...(r.name ? { name: r.name.trim() } : {}), values: r.values.filter(v => options.get(r.optionId)!.has(v.id)).map(v => ({ id: v.id, name: v.name.trim() })) }))
     .filter(r => r.name || r.values.length);
   return {
-    title: trimAtWord(o.title, 255), descriptionHtml: o.descriptionHtml.trim(), productType: o.productType.trim(),
+    title: trimAtWord(o.title, 255), descriptionHtml: sanitizeHtml(o.descriptionHtml), productType: o.productType.trim(),
     tags: [...new Set(o.tags.map(t => t.trim().toLowerCase()))].filter(t => s.tagAllowlist.includes(t)),
     seoTitle: trimAtWord(o.seoTitle, 70), seoDescription: trimAtWord(o.seoDescription, 320), optionRenames,
   };
@@ -34,7 +34,7 @@ function tidy(o: z.infer<typeof Out>, p: ShopProduct, s: ShopifySettings): Clean
 const textOf = (c: CleanupChange) => [c.title, c.descriptionHtml, c.seoTitle, c.seoDescription, ...c.optionRenames.flatMap(r => [r.name ?? '', ...r.values.map(v => v.name)])].join('\n');
 
 /** Lister's cleanup proposal for one supplier-listed product. Prices are not part of it (pricing.ts owns prices). */
-export async function proposeCleanup(llm: Llm, p: ShopProduct, s: ShopifySettings, shopName: string, instructions: string[], note?: string): Promise<CleanupChange> {
+export async function proposeCleanup(llm: Llm, p: ShopProduct, s: ShopifySettings, shopName: string | ShopRef, instructions: string[], note?: string): Promise<CleanupChange> {
   const system = systemPrompt('lister', instructions, 'shopify', shopName);
   const messages: any[] = [{ role: 'user', content: `Clean up this product listing that came from the supplier.
 

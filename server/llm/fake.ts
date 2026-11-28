@@ -21,9 +21,9 @@ export function createFakeLlm(): Llm {
       if (shop && o.agent === 'lister') {
         const optionId = /gid:\/\/shopify\/ProductOption\/\d+/.exec(prompt)?.[0];
         const valueId = /gid:\/\/shopify\/ProductOptionValue\/\d+/.exec(prompt)?.[0];
-        out = { title: 'Calming Donut Dog Bed for Senior Dogs', descriptionHtml: '<p>A soft, raised-rim bed that gives older dogs something to lean on.</p><ul><li>Machine washable cover</li><li>Non-slip base</li></ul>',
-          productType: 'Dog Bed', tags: ['senior-comfort', 'dog-bed'], seoTitle: 'Calming Donut Dog Bed for Senior Dogs | PawsEase', seoDescription: 'A soft raised-rim bed for older dogs. Washable cover, non-slip base. Free shipping.',
-          optionRenames: optionId && valueId ? [{ optionId, name: 'Size', values: [{ id: valueId, name: 'Large (grey)' }] }] : [] };
+        out = { title: 'Steam Grooming Brush for Cats and Dogs', descriptionHtml: '<p>A soft brush with a fine water mist that catches loose hair as you groom.</p><ul><li>USB rechargeable</li><li>Works on cats and dogs</li></ul>',
+          productType: 'Pet Grooming', tags: ['steam-brush', 'cat-grooming', 'dog-grooming'], seoTitle: 'Steam Grooming Brush for Cats and Dogs | PawsEase', seoDescription: 'A misting grooming brush that catches loose hair. USB rechargeable. Free shipping.',
+          optionRenames: optionId && valueId ? [{ optionId, name: 'Set', values: [{ id: valueId, name: 'Brown, 3-pack' }] }] : [] };
       } else if (shop && o.agent === 'analyst') out = { suggestions: ['The lick mat is your only seller so far; feature it in this week\'s pins.', 'Add a second photo to the dog bed. (demo data)'] };
       else if (shop && o.agent === 'scout') out = { ideas: [{ title: 'Orthopedic dog ramp', why: 'Searches rise in winter for older dogs. (demo data)', searchTerms: ['dog ramp'], targetPriceUsd: 59.99 }] };
       else if (shop && o.agent === 'marketer') {

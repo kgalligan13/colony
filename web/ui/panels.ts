@@ -39,12 +39,17 @@ export function renderActivity(s: UiState) {
 let renderedIds = '';
 export function renderApprovals(s: UiState) {
   const ids = s.drafts.map(d => d.id).join(',');
-  $('appr-count').textContent = String(s.drafts.length);
-  $('appr-note').textContent = s.settings?.mode === 'live' ? 'Approving publishes the listing to your Etsy shop.' : 'Approving saves the files and listing text to the exports folder, ready to upload to Etsy.';
-  if (ids === renderedIds) return; // keep open "send back" boxes intact
-  renderedIds = ids;
+  $('appr-count').textContent = String(s.drafts.length + s.proposals.length);
+  const etsyNote = s.settings?.mode === 'live' ? 'Approving an Etsy draft publishes it to your Etsy shop.' : 'Approving an Etsy draft saves its files and text to the exports folder, ready to upload.';
+  $('appr-note').textContent = `${etsyNote} Approving a Shopify card changes your store right away.`;
+  const key = `${ids}|${s.proposals.length ? 1 : 0}`;
+  if (key === renderedIds) return; // keep open "send back" boxes intact
+  renderedIds = key;
   const box = $('approvals'); box.replaceChildren();
-  if (!s.drafts.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'All clear. New drafts will show up here.'; box.append(e); return; }
+  if (!s.drafts.length) {
+    if (!s.proposals.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'All clear. New drafts will show up here.'; box.append(e); }
+    return;
+  }
   for (const d of s.drafts) box.append(card(d));
 }
 

@@ -11,7 +11,7 @@ const product: ShopProduct = { id: 'gid://shopify/Product/1', title: 'Pet Bed Ro
   options: [{ id: 'gid://shopify/ProductOption/9', name: 'Color', values: [{ id: 'gid://shopify/ProductOptionValue/5', name: 'Good Coffee' }] }],
   variants: [{ id: 'v1', title: 'Good Coffee', price: '30.00', unitCost: 12 }], imageUrls: [] };
 const good = {
-  title: 'Calming Donut Dog Bed', descriptionHtml: '<p>A soft round bed.</p>', productType: 'Dog Beds', tags: ['calm-cozy', 'made-up-tag'],
+  title: 'Calming Donut Dog Bed', descriptionHtml: '<p>A soft round bed.</p>', productType: 'Dog Beds', tags: ['steam-brush', 'made-up-tag'],
   seoTitle: 'Calming Donut Dog Bed | PawsEase', seoDescription: 'A soft round bed with a raised rim.',
   optionRenames: [{ optionId: 'gid://shopify/ProductOption/9', name: 'Color', values: [{ id: 'gid://shopify/ProductOptionValue/5', name: 'Coffee' }] },
     { optionId: 'gid://shopify/ProductOption/404', values: [{ id: 'x', name: 'y' }] }],
@@ -29,7 +29,7 @@ test('shopify prompts describe the dog store, not Etsy printables', () => {
 test('filters tags to the allowlist and drops renames for unknown options', async () => {
   const { llm } = fakeLlm([good]);
   const c = await proposeCleanup(llm, product, DEFAULT_SHOPIFY, 'PawsEase', []);
-  expect(c.tags).toEqual(['calm-cozy']);
+  expect(c.tags).toEqual(['steam-brush']);
   expect(c.optionRenames).toEqual([{ optionId: 'gid://shopify/ProductOption/9', name: 'Color', values: [{ id: 'gid://shopify/ProductOptionValue/5', name: 'Coffee' }] }]);
 });
 
