@@ -1,0 +1,87 @@
+/* Layout: a full-width 3D stage with a docked side column of panels; stacks on phones. */
+:root {
+  --bg: #0d1118; --panel: #141a24; --panel-2: #1b2331; --line: #29334a;
+  --fg: #e8edf4; --muted: #93a0b6; --accent: #f3b443; --ok: #5fd39a; --bad: #ef7a6c;
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box }
+html, body { margin: 0 }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 14px; line-height: 1.5 }
+.wrap { max-width: 1400px; margin: 0 auto; padding: 16px max(16px, env(safe-area-inset-right)) 32px max(16px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 12px }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px }
+h1 { font-family: var(--f-display); font-weight: 800; font-size: clamp(22px, 3vw, 30px); margin: 0; letter-spacing: -.01em }
+.head-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted) }
+.chip.live { color: var(--ok); border-color: rgba(95,211,154,.5) }
+.chip.over { color: var(--bad); border-color: rgba(239,122,108,.5) }
+.mono { font-family: var(--f-mono); font-variant-numeric: tabular-nums }
+.banner { background: rgba(243,180,67,.12); border: 1px solid rgba(243,180,67,.45); color: #ffd98f; border-radius: 10px; padding: 10px 14px }
+.room { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px }
+.stage { position: relative; height: min(76vh, 720px); min-height: 420px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: #d6e2df }
+.stage canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none }
+.hud { position: absolute; left: 12px; top: 12px; background: rgba(10,13,19,.75); backdrop-filter: blur(8px); border-radius: 12px; padding: 10px 14px; display: flex; gap: 18px }
+.hud .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em }
+.hud .v { font-family: var(--f-mono); font-size: 15px }
+.hint { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: #e8edf4; background: rgba(10,13,19,.6); padding: 4px 10px; border-radius: 999px }
+.bubble { position: absolute; transform: translate(-50%, calc(-100% - 10px)); background: #fffdf8; color: #2a2620; padding: 7px 11px; border-radius: 12px; max-width: min(260px, 70%); font-size: 12.5px; line-height: 1.35; pointer-events: none; box-shadow: 0 6px 18px rgba(0,0,0,.25) }
+.bubble::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: #fffdf8 }
+.side { display: flex; flex-direction: column; gap: 12px; min-width: 0 }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0 }
+.panel h2 { font-family: var(--f-display); font-weight: 600; font-size: 16px; margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.count { font-family: var(--f-mono); font-size: 12px; background: var(--accent); color: #1a1405; border-radius: 999px; padding: 1px 8px }
+.agent-head { display: flex; align-items: center; gap: 10px }
+.dot { width: 12px; height: 12px; border-radius: 50%; flex: none }
+.muted, .note { color: var(--muted) }
+.note { font-size: 12px; margin: 0 }
+.status { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); margin-left: auto; white-space: nowrap }
+.status.working { color: var(--ok); border-color: rgba(95,211,154,.4) }
+.status.waiting { color: var(--accent); border-color: rgba(243,180,67,.45) }
+.task { font-family: var(--f-mono); font-size: 12.5px; background: var(--panel-2); border-radius: 8px; padding: 8px 10px; min-height: 2.4em }
+.msgs { display: flex; flex-direction: column; gap: 6px; max-height: 260px; min-height: 100px; overflow: auto }
+.msg { padding: 7px 10px; border-radius: 12px; font-size: 13px; line-height: 1.4; max-width: 88%; overflow-wrap: anywhere; white-space: pre-wrap }
+.msg.user { align-self: flex-end; background: var(--accent); color: #1a1405; border-bottom-right-radius: 4px }
+.msg.agent { align-self: flex-start; background: var(--panel-2); border-bottom-left-radius: 4px }
+.msg.typing { color: var(--muted); letter-spacing: .2em }
+.chat-form, .row { display: flex; gap: 6px; flex-wrap: wrap }
+input, select { background: var(--panel-2); border: 1px solid var(--line); color: var(--fg); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 15px; min-width: 0 }
+.chat-form input, .row input { flex: 1 }
+input:focus-visible, select:focus-visible, .btn:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
+.btn { appearance: none; font: inherit; font-size: 13px; border-radius: 8px; padding: 6px 12px; cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--fg); text-decoration: none; display: inline-flex; align-items: center }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #1a1405; font-weight: 600 }
+.btn.yes { background: var(--ok); color: #06210f; border-color: var(--ok); font-weight: 600 }
+.btn.no:hover { border-color: var(--bad); color: var(--bad) }
+.btn:disabled { opacity: .5; cursor: default }
+.approvals { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow: auto }
+.draft { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; background: var(--panel-2); border-radius: 10px; padding: 8px }
+.draft img { width: 72px; height: 72px; border-radius: 6px; object-fit: cover; background: #333 }
+.draft .t { font-size: 13px; font-weight: 500; line-height: 1.3 }
+.draft .p { font-family: var(--f-mono); font-size: 12px; color: var(--muted) }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px }
+.tags span { font-size: 11px; background: #ffffff12; border-radius: 999px; padding: 1px 7px; color: var(--muted) }
+.draft details { font-size: 12px; color: var(--muted); margin-top: 4px; white-space: pre-wrap }
+.actions { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap }
+textarea { width: 100%; background: var(--bg); border: 1px solid var(--line); color: var(--fg); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13px; min-height: 56px; margin-top: 6px }
+.empty { color: var(--muted); font-size: 13px }
+.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow: auto }
+.log li { font-size: 12.5px; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere }
+.log time { font-family: var(--f-mono); color: var(--muted) }
+dialog { background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 14px; width: min(640px, calc(100% - 32px)); max-height: calc(100% - 32px); padding: 0 }
+dialog::backdrop { background: rgba(0,0,0,.55) }
+dialog section { padding: 14px 18px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px }
+dialog h3 { margin: 0; font-size: 14px }
+.settings-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px }
+.settings-head h2 { margin: 0; font-family: var(--f-display) }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.grid2 label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted) }
+.steps { padding-left: 18px; margin: 0 }
+code { font-family: var(--f-mono); font-size: 11.5px; overflow-wrap: anywhere }
+.switch { display: flex; gap: 8px; align-items: center; font-size: 13px }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(20px); opacity: 0; background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-weight: 500; transition: .25s; pointer-events: none; max-width: calc(100% - 32px) }
+.toast.show { opacity: 1; transform: translateX(-50%) }
+@media (max-width: 960px) { .room { grid-template-columns: minmax(0, 1fr) } .stage { height: 58vh; min-height: 340px } }
+@media (max-width: 560px) { .grid2 { grid-template-columns: 1fr } .hud { gap: 10px } }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none } }
