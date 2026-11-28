@@ -31,15 +31,21 @@ export function createEtsy(cfg: EtsyCfg, fetchFn: typeof fetch = fetch) {
 
   return {
     /** Create the listing as a draft, attach files and photos, then make it active. Returns the listing id. */
-    async publishListing(d: Draft, p: Product): Promise<number> {
+    async publishListing(d: Draft, p: Product, onCreated?: (listingId: number) => void): Promise<number> {
       if (!cfg.taxonomyId) throw new Error('Set the Etsy category number in Settings before going live');
       const s = cfg.shopId;
+      // Resume an earlier attempt instead of creating a second listing. Files and photos are re-sent;
+      // Etsy may keep duplicates from the failed attempt, which can be removed in Shop Manager.
+      let id = d.etsyListingId ?? 0;
+      if (!id) {
       const created = await call('POST', `/shops/${s}/listings`, new URLSearchParams({
         quantity: '999', title: d.title, description: d.description, price: (d.priceCents / 100).toFixed(2),
         who_made: 'i_did', when_made: 'made_to_order', taxonomy_id: String(cfg.taxonomyId), type: 'download',
         is_supply: 'false', tags: d.tags.join(','),
       }));
-      const id: number = created.listing_id;
+      id = created.listing_id;
+      onCreated?.(id);
+      }
       for (const [i, f] of p.pdfPaths.entries()) await call('POST', `/shops/${s}/listings/${id}/files`, upload('file', f, { name: basename(f), rank: String(i + 1) }));
       for (const [i, f] of p.imagePaths.entries()) await call('POST', `/shops/${s}/listings/${id}/images`, upload('image', f, { rank: String(i + 1) }));
       await call('PATCH', `/shops/${s}/listings/${id}`, new URLSearchParams({ state: 'active' }));

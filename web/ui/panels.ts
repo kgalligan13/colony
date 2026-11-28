@@ -67,7 +67,7 @@ function card(d: Draft): HTMLElement {
 
   yes.onclick = async () => {
     yes.disabled = no.disabled = true;
-    try { const r = await api.approve(d.id); toast(r.status === 'published' ? 'Published to Etsy.' : r.status === 'failed' ? 'Etsy refused it. See Activity.' : 'Approved. Files are in the exports folder.'); }
+    try { const r = await api.approve(d.id); toast(r.status === 'published' ? 'Published to Etsy.' : 'Approved. Files are in the exports folder.'); }
     catch (e) { toast((e as Error).message); yes.disabled = no.disabled = false; }
   };
   no.onclick = () => {

@@ -107,3 +107,14 @@ test('importSoldOrdersCsv reads Etsy\'s sold order items export once', () => {
   expect(importSoldOrdersCsv(repo, csv)).toBe(0);
   expect(repo.salesSince('2026-01-01T00:00:00.000Z').map(s => s.title)).toContain('Undated Planner, PDF');
 });
+
+test('publishListing reports the new listing id and resumes an existing listing on retry', async () => {
+  const { d, p } = product();
+  const f = fakeFetch([{ json: { listing_id: 999 } }]);
+  let created = 0;
+  await etsy(f.fn).publishListing(d, p, id => { created = id; });
+  expect(created).toBe(999);
+  const g = fakeFetch([]);
+  expect(await etsy(g.fn).publishListing({ ...d, etsyListingId: 999 }, p)).toBe(999);
+  expect(g.calls.some(c => c.method === 'POST' && new URL(c.url).pathname === '/v3/application/shops/42/listings')).toBe(false);
+});

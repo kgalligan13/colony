@@ -61,12 +61,33 @@ test('live approval publishes and stores the listing id', async () => {
   expect(d).toMatchObject({ status: 'published', etsyListingId: 123 });
 });
 
-test('a failed publish marks the draft failed and logs the reason', async () => {
+test('a failed publish keeps the draft in the queue, remembers the Etsy listing, and logs why', async () => {
   const { repo, bus, draftId, exportsDir, events } = setup();
   setSettings(repo, { mode: 'live' });
-  const d = await approve({ repo, bus, exportsDir, publish: async () => { throw new Error('Etsy said: invalid taxonomy'); } }, draftId);
-  expect(d.status).toBe('failed');
+  const publish = async (_d: any, _p: any, onCreated?: (id: number) => void) => { onCreated?.(555); throw new Error('Etsy said: invalid taxonomy'); };
+  await expect(approve({ repo, bus, exportsDir, publish }, draftId)).rejects.toThrow('Etsy said: invalid taxonomy');
+  expect(repo.getDraft(draftId)).toMatchObject({ status: 'pending', etsyListingId: 555 });
+  expect(events.some(e => e.type === 'draft_resolved')).toBe(false);
   expect(events.some(e => e.type === 'log' && e.text.includes('Etsy said: invalid taxonomy'))).toBe(true);
+});
+
+test('retrying a publish passes the saved listing id so Etsy is not given a duplicate', async () => {
+  const { repo, bus, draftId, exportsDir } = setup();
+  setSettings(repo, { mode: 'live' });
+  repo.updateDraft(draftId, { etsyListingId: 555 });
+  let seen: number | null = null;
+  const d = await approve({ repo, bus, exportsDir, publish: async (dr: any) => { seen = dr.etsyListingId; return 555; } }, draftId);
+  expect(seen).toBe(555);
+  expect(d.status).toBe('published');
+});
+
+test('a failed export keeps the draft in the queue', async () => {
+  const { repo, bus, draftId, events } = setup();
+  const blocker = join(mkdtempSync(join(tmpdir(), 'acr-b-')), 'a-file');
+  writeFileSync(blocker, 'not a folder'); // exporting under a file fails
+  await expect(approve({ repo, bus, exportsDir: blocker }, draftId)).rejects.toThrow();
+  expect(repo.getDraft(draftId)?.status).toBe('pending');
+  expect(events.some(e => e.type === 'draft_resolved')).toBe(false);
 });
 
 test('live approval without an Etsy connection fails clearly and leaves the draft pending', async () => {
@@ -74,4 +95,15 @@ test('live approval without an Etsy connection fails clearly and leaves the draf
   setSettings(repo, { mode: 'live' });
   await expect(approve({ repo, bus, exportsDir }, draftId)).rejects.toThrow('Connect your Etsy shop in Settings first');
   expect(repo.getDraft(draftId)?.status).toBe('pending');
+});
+
+test('a double click cannot publish twice', async () => {
+  const { repo, bus, draftId, exportsDir } = setup();
+  setSettings(repo, { mode: 'live' });
+  let calls = 0;
+  const publish = async () => { calls++; await new Promise(r => setTimeout(r, 20)); return 1; };
+  const first = approve({ repo, bus, exportsDir, publish }, draftId);
+  await expect(approve({ repo, bus, exportsDir, publish }, draftId)).rejects.toThrow('This draft is already being approved');
+  await first;
+  expect(calls).toBe(1);
 });
