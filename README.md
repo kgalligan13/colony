@@ -31,7 +31,7 @@ Open http://127.0.0.1:4747. The app runs only on your computer.
 To try it without an API key or any cost, start it with pretend agents:
 
 ```bash
-FAKE_LLM=1 npm start
+npm run demo
 ```
 
 ## First run

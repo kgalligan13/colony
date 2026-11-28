@@ -8,7 +8,8 @@
     "typecheck": "tsc --noEmit",
     "dev": "concurrently -k \"tsx watch server/index.ts\" \"vite\"",
     "build": "vite build",
-    "start": "NODE_ENV=production tsx server/index.ts"
+    "start": "tsx server/index.ts",
+    "demo": "tsx server/index.ts --demo"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

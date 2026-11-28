@@ -18,7 +18,7 @@ const stale = recoverStaleRuns(repo);
 if (stale) bus.emit({ type: 'log', text: 'A run was interrupted when the app stopped. It was marked failed.' });
 
 // FAKE_LLM=1 swaps in canned replies so the app can be tried without an API key or spending money.
-const fake = process.env.FAKE_LLM === '1';
+const fake = process.env.FAKE_LLM === '1' || process.argv.includes('--demo');
 const llm: Llm = fake ? (await import('./llm/fake')).createFakeLlm() : createLlm({ repo, bus, dataDir: paths.dataDir });
 
 async function run() {
@@ -43,7 +43,7 @@ const app = buildServer({
   repo, bus, llm, dataDir: paths.dataDir, exportsDir: paths.exportsDir, run, isRunning,
   hasKey: fake ? () => true : undefined,
   onRunTimeChange: t => scheduler.reschedule(t),
-  staticDir: process.env.NODE_ENV === 'production' ? paths.staticDir : undefined,
+  staticDir: paths.staticDir, // served when built (npm run build); npm run dev uses Vite instead
 });
 
 await app.listen({ host: '127.0.0.1', port: Number(process.env.PORT ?? 4747) });
