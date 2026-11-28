@@ -49,7 +49,7 @@ export class Repo {
     const cols: Record<string, string> = { title: 'title', tags: 'tags', description: 'description', priceCents: 'price_cents', status: 'status', note: 'note', etsyListingId: 'etsy_listing_id' };
     const keys = Object.keys(patch) as (keyof typeof patch)[];
     if (!keys.length) return;
-    const vals = keys.map(k => (k === 'tags' ? j(patch[k]) : patch[k]));
+    const vals = keys.map(k => (k === 'tags' ? j(patch[k]) : (patch[k] ?? null)));
     this.db.prepare(`UPDATE drafts SET ${keys.map(k => cols[k] + '=?').join(',')} WHERE id=?`).run(...vals, id);
   }
 
@@ -59,7 +59,7 @@ export class Repo {
   }
   runningRun(): { id: number } | null { return (this.db.prepare("SELECT id FROM runs WHERE status='running' ORDER BY id DESC LIMIT 1").get() as any) ?? null; }
   failRunningRuns(reason: string): number {
-    return this.db.prepare("UPDATE runs SET status='failed', reason=?, finished_at=? WHERE status='running'").run(reason, now()).changes;
+    return this.db.prepare("UPDATE runs SET status='failed', reason=?, finished_at=? WHERE status='running'").run(reason, now()).changes as number;
   }
   getRun(id: number): { id: number; status: string; reason: string | null } | undefined { return this.db.prepare('SELECT id,status,reason FROM runs WHERE id=?').get(id) as any; }
 
@@ -81,7 +81,7 @@ export class Repo {
 
   upsertSale(s: Sale): boolean {
     return this.db.prepare('INSERT OR IGNORE INTO sales(receipt_id,listing_id,title,amount_cents,sold_at) VALUES(?,?,?,?,?)')
-      .run(s.receiptId, s.listingId, s.title, s.amountCents, s.soldAt).changes > 0;
+      .run(s.receiptId, s.listingId, s.title, s.amountCents, s.soldAt).changes as number > 0;
   }
   salesSince(iso: string): Sale[] {
     return (this.db.prepare('SELECT * FROM sales WHERE sold_at>=? ORDER BY sold_at').all(iso) as any[])

@@ -12,7 +12,7 @@ Nothing is published, priced on Etsy, or sent anywhere until you press **Approve
 
 ## Install
 
-You need [Node.js 22](https://nodejs.org) or newer.
+You need [Node.js](https://nodejs.org) 22.13 or newer (the LTS download is fine). Nothing is compiled during install, so no other tools are needed.
 
 ```bash
 npm install
