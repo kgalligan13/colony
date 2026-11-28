@@ -35,12 +35,12 @@ test('a call records cost and emits a cost event', async () => {
   expect(r.text).toBe('hello');
   // 1000 in * $4/M + 500 out * $20/M = 0.004 + 0.01
   expect(repo.costsSince('2000-01-01')).toBeCloseTo(0.014);
-  expect(events.find(e => e.type === 'cost')).toMatchObject({ type: 'cost', capUsd: 3 });
+  expect(events.find(e => e.type === 'cost')).toMatchObject({ type: 'cost', capUsd: 5 });
 });
 
 test('at the cap the client is never called', async () => {
   const { llm, repo, calls } = setup([msg([text('x')])]);
-  repo.addCost({ agent: 'scout', model: 'claude-opus-5-5', inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, usd: 3 });
+  repo.addCost({ agent: 'scout', model: 'claude-opus-5-5', inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, usd: 5 });
   await expect(llm.run(base)).rejects.toThrow(CapReachedError);
   expect(calls).toHaveLength(0);
 });
@@ -123,7 +123,7 @@ test('when a fallback ran, every attempt is billed', async () => {
 
 test('max_tokens shrinks to what the remaining budget can pay for', async () => {
   const { llm, repo, calls } = setup([msg([text('ok')])]);
-  repo.addCost({ agent: 'scout', model: 'claude-opus-5-5', inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, usd: 2.9 });
+  repo.addCost({ agent: 'scout', model: 'claude-opus-5-5', inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, usd: 4.9 });
   await llm.run(base);
   expect(calls[0].max_tokens).toBeLessThanOrEqual(5000); // $0.10 left at $20 per million output tokens
   expect(calls[0].max_tokens).toBeGreaterThanOrEqual(1024);

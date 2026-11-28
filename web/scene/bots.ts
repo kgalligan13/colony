@@ -7,6 +7,8 @@ export const LOOKS: Record<AgentId, AgentLook> = {
   maker: { id: 'maker', name: 'Maker', role: 'Makes the product files', color: 0xff8f6b, css: '#ff8f6b' },
   lister: { id: 'lister', name: 'Lister', role: 'Writes listings for search', color: 0xc08af0, css: '#c08af0' },
   analyst: { id: 'analyst', name: 'Analyst', role: 'Checks what sold and why', color: 0x78d68a, css: '#78d68a' },
+  marketer: { id: 'marketer', name: 'Marketer', role: 'Prepares your posts and ads', color: 0xff7a8a, css: '#ff7a8a' },
+  support: { id: 'support', name: 'Support', role: 'Drafts replies to customers', color: 0x3fc1b0, css: '#3fc1b0' },
   hub: { id: 'hub', name: 'Coordinator', role: 'Passes work along and asks for your OK', color: 0xf3b443, css: '#f3b443' },
 };
 export const STATUS_LABEL: Record<AgentStatus, string> = { working: 'Working', waiting: 'Needs you', idle: 'Idle' };

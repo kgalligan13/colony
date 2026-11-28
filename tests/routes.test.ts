@@ -133,7 +133,7 @@ test('state reports agent statuses from the bus', async () => {
   bus.emit({ type: 'agent_status', agent: 'maker', status: 'working', task: 'Designing' });
   const s = (await app.inject({ method: 'GET', url: '/api/state' })).json();
   expect(s.agents.maker).toEqual({ status: 'working', task: 'Designing' });
-  expect(s.settings.capUsd).toBe(3);
+  expect(s.settings.capUsd).toBe(5);
   expect(s.etsyConnected).toBe(false);
 });
 

@@ -8,7 +8,7 @@ import { getSettings, setSettings, readApiKey, writeApiKey, readSecrets, writeSe
 
 test('settings defaults', () => {
   const repo = new Repo(openDb(':memory:'));
-  expect(getSettings(repo)).toEqual({ mode: 'practice', capUsd: 3, model: 'claude-opus-5-5', effort: 'medium', runTime: '09:00' });
+  expect(getSettings(repo)).toMatchObject({ mode: 'practice', capUsd: 5, model: 'claude-opus-5-5', effort: 'medium', runTime: '09:00' });
 });
 
 test('setSettings persists a partial patch', () => {
@@ -27,4 +27,12 @@ test('api key file is mode 600 and round-trips', () => {
   writeSecrets(dir, { etsy: { keystring: 'k', sharedSecret: 's', shopId: 1 } });
   expect(readApiKey(dir)).toBe('sk-x');
   expect(readSecrets(dir).etsy?.shopId).toBe(1);
+});
+
+test('shopify token round-trips', async () => {
+  const { readShopifyToken, writeShopifyToken } = await import('../server/settings');
+  const dir = mkdtempSync(join(tmpdir(), 'acr-'));
+  expect(readShopifyToken(dir)).toBeNull();
+  writeShopifyToken(dir, 'shpat_x');
+  expect(readShopifyToken(dir)).toBe('shpat_x');
 });

@@ -13,8 +13,9 @@ export interface Studio {
 
 const HUB = new THREE.Vector3(0, 0, 0.6);
 const R = 3.7;
-const stationPos = (i: number) => { const a = (150 - i * 40) * Math.PI / 180; return new THREE.Vector3(R * Math.cos(a), 0, 0.9 - R * Math.sin(a)); };
-const POS: Record<AgentId, THREE.Vector3> = { scout: stationPos(0), maker: stationPos(1), lister: stationPos(2), analyst: stationPos(3), hub: HUB.clone() };
+// Six desks evenly spaced on an arc from 160° to 20°, the Coordinator in the middle.
+const stationPos = (i: number) => { const a = (160 - i * 28) * Math.PI / 180; return new THREE.Vector3(R * Math.cos(a), 0, 0.9 - R * Math.sin(a)); };
+const POS: Record<AgentId, THREE.Vector3> = { scout: stationPos(0), maker: stationPos(1), lister: stationPos(2), analyst: stationPos(3), marketer: stationPos(4), support: stationPos(5), hub: HUB.clone() };
 
 interface Station { g: THREE.Group; ring: THREE.Mesh; screen: AgentScreen; screenHolder: THREE.Object3D; bot?: Bot; orb?: THREE.Mesh; status: AgentStatus; task: string; phase: number }
 

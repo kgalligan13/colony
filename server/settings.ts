@@ -1,22 +1,28 @@
 import { existsSync, readFileSync, writeFileSync, mkdirSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Repo } from './repo';
-import type { Settings } from './types';
+import type { Settings, ShopifySettings } from './types';
 
-export const DEFAULT_SETTINGS: Settings = { mode: 'practice', capUsd: 3, model: 'claude-opus-5-5', effort: 'medium', runTime: '09:00' };
+export const DEFAULT_SHOPIFY: ShopifySettings = {
+  domain: 'w7x0g3-pg.myshopify.com', multiplier: 2.3, floor: 1.8, ceilingUsd: 120, autoPricing: true,
+  tagAllowlist: ['senior-comfort', 'calm-cozy', 'dog-bed', 'dog-steps', 'dog-enrichment'], feePct: 3, feeFixedUsd: 0.3, connectedAt: null,
+};
+export const DEFAULT_SETTINGS: Settings = { mode: 'practice', capUsd: 5, model: 'claude-opus-5-5', effort: 'medium', runTime: '09:00', shopify: DEFAULT_SHOPIFY };
 
 export function getSettings(repo: Repo): Settings {
   const raw = repo.getSetting('settings');
-  return { ...DEFAULT_SETTINGS, ...(raw ? JSON.parse(raw) : {}) };
+  const saved = raw ? JSON.parse(raw) : {};
+  return { ...DEFAULT_SETTINGS, ...saved, shopify: { ...DEFAULT_SHOPIFY, ...(saved.shopify ?? {}) } };
 }
 export function setSettings(repo: Repo, patch: Partial<Settings>): Settings {
-  const next = { ...getSettings(repo), ...patch };
+  const cur = getSettings(repo);
+  const next = { ...cur, ...patch, shopify: { ...cur.shopify, ...(patch.shopify ?? {}) } };
   repo.putSetting('settings', JSON.stringify(next));
   return next;
 }
 
 export interface EtsySecrets { keystring: string; sharedSecret: string; shopId: number; taxonomyId?: number; tokens?: { access_token: string; refresh_token: string; expires_at: number } }
-export interface Secrets { anthropicKey?: string; etsy?: EtsySecrets; etsyPkce?: { state: string; verifier: string } }
+export interface Secrets { anthropicKey?: string; shopifyToken?: string; etsy?: EtsySecrets; etsyPkce?: { state: string; verifier: string } }
 
 const file = (dir: string) => join(dir, 'secrets.json');
 export function readSecrets(dir: string): Secrets {
@@ -30,3 +36,5 @@ export function writeSecrets(dir: string, patch: Partial<Secrets>): void {
 }
 export const readApiKey = (dir: string): string | null => readSecrets(dir).anthropicKey ?? null;
 export const writeApiKey = (dir: string, key: string): void => writeSecrets(dir, { anthropicKey: key });
+export const readShopifyToken = (dir: string): string | null => readSecrets(dir).shopifyToken ?? null;
+export const writeShopifyToken = (dir: string, token: string): void => writeSecrets(dir, { shopifyToken: token });

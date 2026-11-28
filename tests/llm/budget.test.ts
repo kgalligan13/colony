@@ -16,12 +16,12 @@ test('spend from yesterday does not count', () => {
 
 test('at the cap throws CapReachedError', () => {
   const repo = new Repo(openDb(':memory:'));
-  cost(repo, 3, new Date(2026, 10, 28, 9, 0, 0));
+  cost(repo, 5, new Date(2026, 10, 28, 9, 0, 0));
   expect(() => assertUnderCap(repo, DEFAULT_SETTINGS, noon)).toThrow(CapReachedError);
 });
 
 test('just under the cap is fine', () => {
   const repo = new Repo(openDb(':memory:'));
-  cost(repo, 2.99, new Date(2026, 10, 28, 9, 0, 0));
+  cost(repo, 4.99, new Date(2026, 10, 28, 9, 0, 0));
   expect(() => assertUnderCap(repo, DEFAULT_SETTINGS, noon)).not.toThrow();
 });
