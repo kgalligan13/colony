@@ -1,6 +1,6 @@
 # Shopify mode + Marketing and Support agents: design
 
-Date: 2026-11-28 · Status: waiting for owner approval
+Date: 2026-11-28 · Status: waiting for owner approval (owner's answers to the builder check included)
 Builds on: `docs/design.md` (the Agent Control Room, Etsy printables), already shipped in this repo.
 
 ## Why
@@ -51,10 +51,10 @@ customer replies take a minute instead of ten.
 
 ## Anti-goals (failure even if it "works")
 
-- Anything changes in the Shopify store without the owner's approval click.
+- Anything other than prices changes in the Shopify store without the owner's approval click.
 - Marketing that misleads: invented reviews or testimonials, fake "my dog" stories presented as real,
   health or medical claims ("relieves arthritis", "cures anxiety"), fake scarcity or fake discounts.
-- A price set below a safe margin, or changed without approval.
+- A price set below the 1.8× cost floor, or swung wildly (more than 25% in a week).
 - Spending runs past the daily cap.
 - Customer details stored or logged beyond what a reply needs.
 
@@ -67,8 +67,15 @@ customer replies take a minute instead of ten.
   admin, with these scopes: `read_products`, `write_products`, `read_orders`, `read_inventory`.
   The token is pasted in Settings, stored in `data/secrets.json` like the other keys, never sent to the
   browser. GraphQL Admin API, the API version pinned in one constant.
-- Every Shopify write goes through the approval path (`approvals.ts`), never through an agent tool.
-- One shared daily cost cap (default stays $3; the settings screen notes that Mondays use more).
+- Every Shopify write except prices goes through the approval path (`approvals.ts`). Price changes go
+  through one code path, `pricing.ts`, which enforces the guardrails below; agents never call the API directly.
+- One shared daily cost cap, **default raised to $5** (owner's decision).
+- **Shopify always writes to the real store.** The Etsy practice/live switch does not apply to Shopify; the
+  approval click (and, for prices, the guardrails) are the safety.
+- Extra scopes for Support and pricing context: `read_online_store_pages`, `read_legal_policies`,
+  `read_shipping` (full list: `read_products`, `write_products`, `read_orders`, `read_inventory`,
+  `read_online_store_pages`, `read_legal_policies`, `read_shipping`). Orders older than 60 days may not be
+  readable; Support then says it couldn't find the order and drafts a reply asking for details.
 - Same honesty rules as Etsy, plus the marketing rules under Anti-goals, in every prompt and enforced in
   code where checkable (for example, a banned-phrase check on generated copy).
 
@@ -97,20 +104,50 @@ Store name for copy comes from Shopify (`shop.name`, currently "PawsEase").
 - **Which products:** active or draft products that don't have the tag `pawsease-cleaned`. The tag is
   added when a cleanup is approved, so each product is proposed once (and again only if sent back).
 - **When:** as part of the daily run (after the Etsy pipeline), plus a "Check Shopify now" button.
-- **The proposal** (one approval card per product) shows before → after for: title, description, each
-  variant's price, option names and value names, product type, tags, SEO title/description.
-- **Pricing rule (code, not the model):** price = variant unit cost × multiplier, rounded up to the next
-  `.99`. If cost is missing, the agent proposes no price change and says so. Any variant whose current
-  price is under 1.8× cost is flagged on the card. If the product can't reach 1.8× at a sensible price,
-  the card proposes **setting it to draft** instead (as was done for the $111 ramp).
+- **Which products (first run):** only products created after Shopify mode is switched on. The five
+  products already in the store (cleaned by hand) are treated as done.
+- **The proposal** (one approval card per product) shows before → after for: title, description, option
+  names and value names, product type, tags, SEO title/description. Prices are not on the card; see
+  Pricing.
+
+### Pricing (autonomous, owner's decision)
+
+The owner gave the agents full autonomy over prices. Prices change **without an approval click**, inside
+these guardrails enforced in code (`pricing.ts`):
+- **Cost basis:** the variant's unit cost in Shopify, which already includes CJ shipping (owner confirmed).
+- **Floor:** never below 1.8× cost. **Starting point for new products:** 2.3× cost, rounded up to `.99`.
+- **Weekly repricing:** after the Monday report, Analyst may raise or lower each product's prices based on
+  sales (for example: no sales in 28 days → try 10% lower; selling well → try 10% higher), never more than
+  **25% per product per week**, never below the floor.
+- **Draft instead of a loss:** if a product's floor price would exceed the price ceiling (default **$120**,
+  editable), the agents propose **setting it to draft** (this needs approval, like any non-price change).
+- **Visibility:** every price change appears in the activity log and a **Price changes** list in the
+  Reports tab, each with an **Undo** button that restores the previous prices. A Settings switch,
+  **Let agents set prices**, defaults on; turned off, price changes become approval cards instead.
+- Missing cost → no price change for that variant, and the log says so.
 - **Too many variants:** the card notes it (for example "54 variants; consider fewer sizes and colors")
   but never deletes variants in this version.
 - **Collections:** chosen through tags (`senior-comfort`, `calm-cozy`), which the existing PawsEase
   collections already use. The agent may propose other tags but only from a list the owner can edit in
   Settings.
-- **Approve:** the app applies everything in one go through the Admin API and adds `pawsease-cleaned`.
+- **Approve:** the app applies everything in one go through the Admin API and adds `pawsease-cleaned`;
+  the starting price is set at the same moment by `pricing.ts`.
   If any part fails, nothing is marked cleaned and the card stays in the queue with the error.
 - **Send back:** the note goes back to Lister, which proposes again on the next run.
+
+### Order of work under the daily cap
+
+Each run does, in order: (1) Shopify product cleanup, (2) on Mondays, the weekly jobs (report → repricing →
+Scout ideas → Marketer pack), (3) the Etsy pipeline. If the cap is reached, the rest stops and is picked up
+first on the next run; a weekly job that was cut off resumes where it stopped (each piece is saved as it
+is finished).
+
+### Keeping the two stores apart
+
+Standing instructions and chat history are saved per store. Shared agents (Scout, Maker, Lister, Analyst)
+have an **Etsy / Shopify** switch in their chat; Marketer and Support default to Shopify. Prompts are
+per store: the Etsy rules (printables only, AI-disclosure line) apply only to Etsy; Shopify prompts
+describe PawsEase (dropshipped dog-comfort products, no health claims).
 
 ### Weekly Monday jobs
 
@@ -153,10 +190,15 @@ the same as other chats. Order lookups show order status and tracking only, neve
 - Marketing prepares posts; the owner posts them.
 - Focus marketing on Pinterest, photo slideshows, Google Shopping titles, ad text and creator outreach.
 - Support drafts from pasted messages for now.
+- Cost in Shopify already includes CJ shipping.
+- Agents have full autonomy over prices (within the guardrails above).
+- Daily spending limit raised to $5.
 
 ## Builder's calls (decided by me; owner can change)
 
-- Target multiplier 2.3×, floor 1.8×, `.99` rounding.
+- Starting multiplier 2.3×, floor 1.8×, `.99` rounding, 25%-per-week change limit, $120 ceiling.
+- Shopify always writes to the live store; existing products count as already cleaned.
+- Job order under the cap; per-store instructions and chats; extra read scopes for Support.
 - Weekly jobs on Mondays at the daily run time.
 - Content pack sizes as above.
 - Tag-based collections and the `pawsease-cleaned` marker tag.
