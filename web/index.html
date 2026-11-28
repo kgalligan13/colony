@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Agent Control Room</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Agent Control Room</h1>
+      <div class="head-right">
+        <span class="chip" id="mode-chip">Practice mode</span>
+        <span class="chip mono" id="spend-chip">$0.00 of $3.00 today</span>
+        <button class="btn" id="open-settings" type="button">Settings</button>
+      </div>
+    </header>
+    <div class="banner" id="banner" hidden></div>
+
+    <div class="room">
+      <div class="stage" id="stage">
+        <div class="hud">
+          <div><div class="k">Waiting on you</div><div class="v" id="hud-wait">0</div></div>
+          <div><div class="k">Run</div><div class="v" id="hud-run">Idle</div></div>
+        </div>
+        <div class="hint">Drag to look around · scroll to zoom · click an agent to talk</div>
+        <div class="bubble" id="bubble" hidden></div>
+      </div>
+
+      <aside class="side">
+        <section class="panel">
+          <div class="agent-head"><span class="dot" id="sel-dot"></span><div><b id="sel-name">Coordinator</b><div class="muted" id="sel-role"></div></div><span class="status" id="sel-status">Idle</span></div>
+          <div class="task" id="sel-task"></div>
+          <div class="msgs" id="msgs" aria-live="polite"></div>
+          <form class="chat-form" id="chat-form"><label for="chat-input" class="sr">Message</label><input id="chat-input" autocomplete="off" maxlength="2000" placeholder="Message the Coordinator…"><button class="btn primary" type="submit">Send</button></form>
+          <p class="note">Click a robot, or the glowing orb for the Coordinator, to talk to it.</p>
+        </section>
+
+        <section class="panel">
+          <h2>Waiting for your OK <span class="count" id="appr-count">0</span></h2>
+          <div class="approvals" id="approvals"></div>
+          <p class="note" id="appr-note">Nothing gets published or priced until you approve it here.</p>
+        </section>
+
+        <section class="panel">
+          <h2>Activity <button class="btn primary" id="run" type="button">Start a run</button></h2>
+          <ul class="log" id="log"></ul>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <dialog id="settings">
+    <form method="dialog" class="settings-head"><h2>Settings</h2><button class="btn" value="close">Close</button></form>
+    <section>
+      <h3>Anthropic API key</h3>
+      <p class="note">Get one at console.anthropic.com. It stays on this computer and is never shown again.</p>
+      <div class="row"><input id="key-input" type="password" autocomplete="off" placeholder="sk-ant-…"><button class="btn primary" id="key-save" type="button">Save key</button></div>
+      <p class="note" id="key-status"></p>
+    </section>
+    <section>
+      <h3>Spending</h3>
+      <div class="grid2">
+        <label for="cap-input">Daily limit (USD)<input id="cap-input" type="number" min="0.5" max="50" step="0.5"></label>
+        <label for="time-input">Daily run time<input id="time-input" type="time"></label>
+        <label for="model-input">Model<select id="model-input"><option value="claude-opus-5-5">Opus 5.5 (best)</option><option value="claude-sonnet-5-5">Sonnet 5.5 (about half the cost)</option><option value="claude-haiku-5-5">Haiku 5.5 (cheapest)</option></select></label>
+        <label for="effort-input">Effort<select id="effort-input"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+      </div>
+      <button class="btn primary" id="settings-save" type="button">Save</button>
+    </section>
+    <section>
+      <h3>Etsy</h3>
+      <p class="note" id="etsy-status"></p>
+      <ol class="note steps">
+        <li>Request an app at etsy.com/developers/register. Set the callback URL to <code>http://127.0.0.1:4747/api/etsy/callback</code>.</li>
+        <li>When Etsy approves it, paste the keystring, shared secret, your shop number and the category number for digital planners below.</li>
+        <li>Press Connect and sign in to Etsy.</li>
+      </ol>
+      <div class="grid2">
+        <label for="etsy-key">Keystring<input id="etsy-key" autocomplete="off"></label>
+        <label for="etsy-secret">Shared secret<input id="etsy-secret" type="password" autocomplete="off"></label>
+        <label for="etsy-shop">Shop number<input id="etsy-shop" inputmode="numeric"></label>
+        <label for="etsy-tax">Category number<input id="etsy-tax" inputmode="numeric"></label>
+      </div>
+      <div class="row"><button class="btn" id="etsy-save" type="button">Save Etsy details</button><a class="btn" id="etsy-connect" href="/api/etsy/connect">Connect to Etsy</a></div>
+      <label class="switch" for="live-toggle"><input id="live-toggle" type="checkbox"> Publish approved listings straight to Etsy (live mode)</label>
+    </section>
+    <section>
+      <h3>Import sales</h3>
+      <p class="note">In practice mode, export "Sold Order Items" from Etsy (Shop Manager → Settings → Options → Download Data) and import it so Analyst can see what sells.</p>
+      <input id="csv-input" type="file" accept=".csv,text/csv">
+    </section>
+  </dialog>
+  <div class="toast" id="toast" role="status"></div>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
