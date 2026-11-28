@@ -17,7 +17,23 @@ export function createFakeLlm(): Llm {
       await wait(1500);
       const prompt = JSON.stringify(o.messages.at(-1));
       let out: any;
-      if (o.agent === 'scout') {
+      const shop = (o.system ?? '').includes('Store rules:');
+      if (shop && o.agent === 'lister') {
+        const optionId = /gid:\/\/shopify\/ProductOption\/\d+/.exec(prompt)?.[0];
+        const valueId = /gid:\/\/shopify\/ProductOptionValue\/\d+/.exec(prompt)?.[0];
+        out = { title: 'Calming Donut Dog Bed for Senior Dogs', descriptionHtml: '<p>A soft, raised-rim bed that gives older dogs something to lean on.</p><ul><li>Machine washable cover</li><li>Non-slip base</li></ul>',
+          productType: 'Dog Bed', tags: ['senior-comfort', 'dog-bed'], seoTitle: 'Calming Donut Dog Bed for Senior Dogs | PawsEase', seoDescription: 'A soft raised-rim bed for older dogs. Washable cover, non-slip base. Free shipping.',
+          optionRenames: optionId && valueId ? [{ optionId, name: 'Size', values: [{ id: valueId, name: 'Large (grey)' }] }] : [] };
+      } else if (shop && o.agent === 'analyst') out = { suggestions: ['The lick mat is your only seller so far; feature it in this week\'s pins.', 'Add a second photo to the dog bed. (demo data)'] };
+      else if (shop && o.agent === 'scout') out = { ideas: [{ title: 'Orthopedic dog ramp', why: 'Searches rise in winter for older dogs. (demo data)', searchTerms: ['dog ramp'], targetPriceUsd: 59.99 }] };
+      else if (shop && o.agent === 'marketer') {
+        const gid = 'gid://shopify/Product/2';
+        out = { pins: [{ title: 'A calmer evening for your older dog', description: 'Slow licking helps many dogs settle down after a busy day.', imageUrl: '', board: 'Senior dog comfort', productHandle: 'lick-mat' }],
+          slideshows: [], googleTitles: [{ productGid: gid, suggested: 'PawsEase Calming Lick Mat for Dogs, Suction Base, Dishwasher Safe' }],
+          ads: [{ productGid: gid, primaryText: 'An easy wind-down for anxious evenings. Free shipping.', headline: 'Calming Lick Mat' }],
+          outreach: [{ message: 'Hi! I love your senior dog videos. Could I send you a lick mat to try, no strings attached?' }] };
+      }
+      else if (o.agent === 'scout') {
         out = { ideas: [0, 1].map(() => { const i = n++ % ideas.length; return { title: ideas[i], niche: 'printables', keywords: [ideas[i].toLowerCase(), 'printable', 'pdf'], priceLowCents: 350, priceHighCents: 900, rationale: 'Steady searches and few polished listings (fake data).' }; }) };
       } else if (o.agent === 'maker') {
         const i = ideas.findIndex(t => prompt.includes(t));

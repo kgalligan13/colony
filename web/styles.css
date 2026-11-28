@@ -86,3 +86,35 @@ code { font-family: var(--f-mono); font-size: 11.5px; overflow-wrap: anywhere }
 @media (max-width: 960px) { .room { grid-template-columns: minmax(0, 1fr) } .stage { height: 58vh; min-height: 340px } }
 @media (max-width: 560px) { .grid2 { grid-template-columns: 1fr } .hud { gap: 10px } }
 @media (prefers-reduced-motion: reduce) { .toast { transition: none } }
+
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 8px }
+.tab { appearance: none; font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer; display: inline-flex; gap: 6px; align-items: center }
+.tab.active { color: var(--fg); background: var(--panel-2); border-color: var(--line) }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+.tab-body[hidden], #tab-approvals[hidden] { display: none }
+.tab-body { display: flex; flex-direction: column; gap: 8px; max-height: 520px; overflow: auto }
+.store-switch { display: flex; gap: 4px }
+.store-switch[hidden] { display: none }
+.store-switch .btn.on { background: var(--accent); border-color: var(--accent); color: #1a1405; font-weight: 600 }
+.btn.small { font-size: 12px; padding: 3px 8px }
+.store-label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent) }
+.draft img.noimg { visibility: hidden }
+.before-after { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; font-size: 12px; margin: 6px 0 0 }
+.before-after dt { color: var(--muted) }
+.before-after dd { margin: 0; overflow-wrap: anywhere }
+.before-after .was { color: var(--muted); text-decoration: line-through }
+.before-after .now { color: var(--fg) }
+.desc { font-size: 12px; color: var(--muted); white-space: pre-wrap }
+.error { color: var(--bad); font-size: 12px; margin: 4px 0 0 }
+.group-title { margin: 8px 0 0; font-size: 13px }
+.content-item { background: var(--panel-2); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 6px }
+.content-item.posted { opacity: .55 }
+.copy-row { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 6px; align-items: start; font-size: 12px }
+.copy-row .k { color: var(--muted) }
+.copy-row .v { white-space: pre-wrap; overflow-wrap: anywhere }
+.report-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
+.report-nums .k { font-size: 11px; color: var(--muted) }
+.report-nums .v { font-family: var(--f-mono); font-size: 16px }
+.suggestions { margin: 0; padding-left: 18px; font-size: 13px }
+.idea a { color: var(--accent) }
+.price-row { font-size: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap }

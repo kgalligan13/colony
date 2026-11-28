@@ -20,7 +20,8 @@ if (stale) bus.emit({ type: 'log', text: 'A run was interrupted when the app sto
 
 // FAKE_LLM=1 swaps in canned replies so the app can be tried without an API key or spending money.
 const fake = process.env.FAKE_LLM === '1' || process.argv.includes('--demo');
-const shopify = createShopify({ domain: () => getSettings(repo).shopify.domain, token: () => readShopifyToken(paths.dataDir) });
+const shopify = fake ? (await import('./shopify/fake')).createFakeShopify()
+  : createShopify({ domain: () => getSettings(repo).shopify.domain, token: () => readShopifyToken(paths.dataDir) });
 const llm: Llm = fake ? (await import('./llm/fake')).createFakeLlm() : createLlm({ repo, bus, dataDir: paths.dataDir });
 
 async function run(opts: RunOpts = {}) {
