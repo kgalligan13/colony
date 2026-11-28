@@ -87,11 +87,16 @@
       <h3>Shopify</h3>
       <p class="note" id="shopify-status"></p>
       <ol class="note steps">
-        <li>In Shopify admin open Settings → Apps → Develop apps (or the Dev Dashboard if Shopify shows that instead) and create an app called "Agent Control Room".</li>
-        <li>Give it these Admin API scopes: <code>read_products, write_products, read_orders, read_inventory, read_online_store_pages, read_legal_policies, read_shipping</code>.</li>
-        <li>Install the app, copy its Admin API access token, paste it below and press Save token. Then press Test connection.</li>
+        <li>In Shopify admin open Settings → Apps → Develop apps. It opens the Dev Dashboard (if not, click Build apps in Dev Dashboard). Create an app called "Agent Control Room".</li>
+        <li>On the app's Versions page, add these scopes: <code>read_products, write_products, read_orders, read_inventory, read_online_store_pages, read_legal_policies, read_shipping</code>, then press Release.</li>
+        <li>Press Install app and install it on your store.</li>
+        <li>Open the app's Settings page, copy the Client ID and Client secret into the boxes below, press Save, then Test connection.</li>
       </ol>
-      <div class="row"><input id="shopify-token" type="password" autocomplete="off" placeholder="Admin API access token"><button class="btn primary" id="shopify-save" type="button">Save token</button><button class="btn" id="shopify-test" type="button">Test connection</button></div>
+      <div class="grid2">
+        <label for="shopify-client-id">Client ID<input id="shopify-client-id" autocomplete="off"></label>
+        <label for="shopify-client-secret">Client secret<input id="shopify-client-secret" type="password" autocomplete="off"></label>
+      </div>
+      <div class="row"><button class="btn primary" id="shopify-save" type="button">Save</button><button class="btn" id="shopify-test" type="button">Test connection</button></div>
       <div class="grid2">
         <label for="shopify-domain">Store address<input id="shopify-domain" placeholder="yourstore.myshopify.com"></label>
         <label for="shopify-niche">What the store sells<input id="shopify-niche" maxlength="200" placeholder="pet grooming products for cats and dogs"></label>

@@ -4,7 +4,8 @@ import { openDb } from './db';
 import { Repo } from './repo';
 import { EventBus } from './events';
 import { createLlm, type Llm } from './llm/client';
-import { getSettings, readShopifyToken } from './settings';
+import { getSettings, readShopifyCreds } from './settings';
+import { createTokenSource } from './shopify/token';
 import { createShopify } from './shopify/client';
 import { runPipeline, recoverStaleRuns, isRunning, RunInProgressError, type RunOpts } from './pipeline';
 import { buildServer, etsyFromSecrets, DEFAULT_PATHS } from './routes';
@@ -21,7 +22,11 @@ if (stale) bus.emit({ type: 'log', text: 'A run was interrupted when the app sto
 // FAKE_LLM=1 swaps in canned replies so the app can be tried without an API key or spending money.
 const fake = process.env.FAKE_LLM === '1' || process.argv.includes('--demo');
 const shopify = fake ? (await import('./shopify/fake')).createFakeShopify()
-  : createShopify({ domain: () => getSettings(repo).shopify.domain, token: () => readShopifyToken(paths.dataDir) });
+  : (() => {
+    const domain = () => getSettings(repo).shopify.domain;
+    const tokens = createTokenSource({ domain, creds: () => readShopifyCreds(paths.dataDir) });
+    return createShopify({ domain, token: () => tokens.get(), onAuthFailure: () => tokens.invalidate() });
+  })();
 const llm: Llm = fake ? (await import('./llm/fake')).createFakeLlm() : createLlm({ repo, bus, dataDir: paths.dataDir });
 
 async function run(opts: RunOpts = {}) {

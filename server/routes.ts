@@ -8,7 +8,7 @@ import type { Repo } from './repo';
 import type { EventBus } from './events';
 import type { Llm } from './llm/client';
 import { AGENT_IDS, type AgentId, type AgentStatus } from './types';
-import { getSettings, setSettings, readApiKey, writeApiKey, readSecrets, writeSecrets, readShopifyToken, writeShopifyToken } from './settings';
+import { getSettings, setSettings, readApiKey, writeApiKey, readSecrets, writeSecrets, readShopifyCreds, writeShopifyToken, writeShopifyClient } from './settings';
 import type { ShopifyApi } from './shopify/client';
 import { approveProposal, dismissProposal, sendBackProposal } from './shopify/approvals';
 import { undoPriceChange } from './shopify/pricing';
@@ -111,7 +111,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       etsy: (({ keystring, shopId, taxonomyId }) => ({ keystring, shopId, taxonomyId }))(readSecrets(dataDir).etsy ?? ({} as any)),
       drafts: repo.listDrafts('pending'), activity: repo.recentActivity(30), todayUsd: todaySpendUsd(repo),
       running: deps.isRunning(), agents,
-      shopifyConnected: readShopifyToken(dataDir) !== null, proposals: repo.listProposals('pending'),
+      shopifyConnected: readShopifyCreds(dataDir) !== null, proposals: repo.listProposals('pending'),
     };
   });
 
@@ -213,10 +213,16 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     return reply.code(202).send({ ok: true });
   };
 
-  app.put<{ Body: { token?: string } }>('/api/secrets/shopify', async (req, reply) => {
+  app.put<{ Body: { token?: string; clientId?: string; clientSecret?: string } }>('/api/secrets/shopify', async (req, reply) => {
+    const clientId = String(req.body?.clientId ?? '').trim(), clientSecret = String(req.body?.clientSecret ?? '').trim();
     const token = String(req.body?.token ?? '').trim();
-    if (token.length < 10) return fail(reply, 400, 'Paste the Admin API access token from your Shopify app');
-    writeShopifyToken(dataDir, token);
+    if (clientId || clientSecret) {
+      if (clientId.length < 10 || clientSecret.length < 10) return fail(reply, 400, 'Paste both the Client ID and the Client secret from your app in the Dev Dashboard');
+      writeShopifyClient(dataDir, clientId, clientSecret);
+    } else {
+      if (token.length < 10) return fail(reply, 400, 'Paste the Client ID and Client secret from your app in the Dev Dashboard');
+      writeShopifyToken(dataDir, token);
+    }
     const s = getSettings(repo).shopify;
     if (!s.connectedAt) setSettings(repo, { shopify: { ...s, connectedAt: new Date().toISOString() } });
     return reply.code(204).send();

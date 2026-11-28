@@ -23,7 +23,7 @@ export function setSettings(repo: Repo, patch: Partial<Settings>): Settings {
 }
 
 export interface EtsySecrets { keystring: string; sharedSecret: string; shopId: number; taxonomyId?: number; tokens?: { access_token: string; refresh_token: string; expires_at: number } }
-export interface Secrets { anthropicKey?: string; shopifyToken?: string; etsy?: EtsySecrets; etsyPkce?: { state: string; verifier: string } }
+export interface Secrets { anthropicKey?: string; shopifyToken?: string; shopifyClient?: { clientId: string; clientSecret: string }; etsy?: EtsySecrets; etsyPkce?: { state: string; verifier: string } }
 
 const file = (dir: string) => join(dir, 'secrets.json');
 export function readSecrets(dir: string): Secrets {
@@ -38,4 +38,12 @@ export function writeSecrets(dir: string, patch: Partial<Secrets>): void {
 export const readApiKey = (dir: string): string | null => readSecrets(dir).anthropicKey ?? null;
 export const writeApiKey = (dir: string, key: string): void => writeSecrets(dir, { anthropicKey: key });
 export const readShopifyToken = (dir: string): string | null => readSecrets(dir).shopifyToken ?? null;
+/** The saved Shopify sign-in: a Dev Dashboard app's Client ID and secret, or an old admin-created app's token. */
+export function readShopifyCreds(dir: string): { clientId: string; clientSecret: string } | { token: string } | null {
+  const s = readSecrets(dir);
+  if (s.shopifyClient?.clientId && s.shopifyClient.clientSecret) return s.shopifyClient;
+  return s.shopifyToken ? { token: s.shopifyToken } : null;
+}
+export const writeShopifyClient = (dir: string, clientId: string, clientSecret: string): void =>
+  writeSecrets(dir, { shopifyClient: { clientId, clientSecret }, shopifyToken: undefined });
 export const writeShopifyToken = (dir: string, token: string): void => writeSecrets(dir, { shopifyToken: token });

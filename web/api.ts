@@ -22,7 +22,7 @@ export const api = {
   markPosted: (id: number) => call<{ ok: true }>('POST', `/api/marketing/${id}/posted`),
   reports: () => call<{ report: { week: string; payload: unknown } | null; ideas: { week: string; payload: unknown } | null; priceChanges: PriceChange[] }>('GET', '/api/reports'),
   undoPrice: (id: number) => call<{ ok: true }>('POST', `/api/shopify/price-changes/${id}/undo`),
-  saveShopifyToken: (token: string) => call<void>('PUT', '/api/secrets/shopify', { token }),
+  saveShopifyClient: (clientId: string, clientSecret: string) => call<void>('PUT', '/api/secrets/shopify', { clientId, clientSecret }),
   testShopify: () => call<{ shopName: string }>('POST', '/api/shopify/test'),
   checkShopify: (existing = false) => call<{ ok: true }>('POST', '/api/shopify/check', { existing }),
   dismissProposal: (id: number) => call<ShopifyProposal>('POST', `/api/shopify/proposals/${id}/dismiss`),

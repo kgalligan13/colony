@@ -3,7 +3,7 @@
 export const SHOPIFY_API_VERSION = '2026-10';
 
 export class ShopifyNotConnectedError extends Error { constructor() { super('Connect Shopify in Settings'); this.name = 'ShopifyNotConnectedError'; } }
-export class ShopifyAuthError extends Error { constructor() { super('Shopify rejected the access token'); this.name = 'ShopifyAuthError'; } }
+export class ShopifyAuthError extends Error { constructor(m = 'Shopify rejected the access token') { super(m); this.name = 'ShopifyAuthError'; } }
 export class ShopifyUserError extends Error { constructor(m: string) { super(m); this.name = 'ShopifyUserError'; } }
 
 export interface ShopVariant { id: string; title: string; price: string; unitCost: number | null }
@@ -51,9 +51,10 @@ const toOrder = (n: any): ShopOrder => ({
   tracking: (n.fulfillments ?? []).flatMap((f: any) => (f.trackingInfo ?? []).map((t: any) => ({ company: t.company ?? null, number: t.number ?? null, url: t.url ?? null }))),
 });
 
-export function createShopify(cfg: { domain: string | (() => string); token: () => string | null }, fetchFn: typeof fetch = fetch, retryDelayMs = 2000) {
-  async function gql<T = any>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
-    const token = cfg.token();
+export function createShopify(cfg: { domain: string | (() => string); token: () => string | null | Promise<string | null>; onAuthFailure?: () => void },
+  fetchFn: typeof fetch = fetch, retryDelayMs = 2000) {
+  async function gql<T = any>(query: string, variables: Record<string, unknown> = {}, retriedAuth = false): Promise<T> {
+    const token = await cfg.token();
     if (!token) throw new ShopifyNotConnectedError();
     const domain = typeof cfg.domain === 'function' ? cfg.domain() : cfg.domain;
     // Shopify limits how much work one query may ask for and how fast; when it says "busy", wait and try again.
@@ -61,7 +62,11 @@ export function createShopify(cfg: { domain: string | (() => string); token: () 
       const res = await fetchFn(`https://${domain}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Shopify-Access-Token': token }, body: JSON.stringify({ query, variables }),
       });
-      if (res.status === 401 || res.status === 403) throw new ShopifyAuthError();
+      if (res.status === 401 || res.status === 403) {
+        // An expired 24-hour token: get a fresh one once and try again.
+        if (cfg.onAuthFailure && !retriedAuth) { cfg.onAuthFailure(); return gql<T>(query, variables, true); }
+        throw new ShopifyAuthError();
+      }
       const json: any = await res.json().catch(() => ({}));
       const throttled = res.status === 429 || (json.errors ?? []).some((e: any) => e?.extensions?.code === 'THROTTLED' || /throttled/i.test(e?.message ?? ''));
       if (throttled && attempt < 3) { await new Promise(r => setTimeout(r, retryDelayMs * (attempt + 1))); continue; }

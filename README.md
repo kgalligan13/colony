@@ -71,7 +71,7 @@ In live mode, sales are pulled from Etsy before each daily run.
 
 The agents also look after your Shopify store (built for a CJ Dropshipping store, where the CJ cost already includes shipping). Tell the agents what the store sells in **Settings → Shopify → What the store sells**; change it whenever the store changes direction.
 
-**Connect it once.** In Shopify admin open Settings → Apps → Develop apps (or the Dev Dashboard if Shopify sends you there) and create an app called "Agent Control Room". Give it these Admin API scopes: `read_products`, `write_products`, `read_orders`, `read_inventory`, `read_online_store_pages`, `read_legal_policies`, `read_shipping`. Install it, copy the Admin API access token, and paste it in **Settings → Shopify → Save token**, then press **Test connection**. The token stays in `data/secrets.json` on your computer and is never shown again.
+**Connect it once.** In Shopify admin open Settings → Apps → Develop apps, which opens the Dev Dashboard, and create an app called "Agent Control Room". On its Versions page add the scopes `read_products`, `write_products`, `read_orders`, `read_inventory`, `read_online_store_pages`, `read_legal_policies`, `read_shipping` and press Release. Press Install app and install it on your store. Then copy the Client ID and Client secret from the app's Settings page into **Settings → Shopify**, press **Save**, then **Test connection**. They stay in `data/secrets.json` on your computer and are never shown again; the app gets a fresh 24-hour Shopify token from them automatically.
 
 **What happens on its own:**
 

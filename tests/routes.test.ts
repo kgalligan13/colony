@@ -192,6 +192,15 @@ describe('shopify routes', () => {
     expect(getSettings(repo).shopify.connectedAt).not.toBeNull();
   });
 
+  test('Client ID and secret are saved, never returned, and both are required', async () => {
+    const { app } = setup();
+    expect((await app.inject({ method: 'PUT', url: '/api/secrets/shopify', payload: { clientId: 'abc1234567890' } })).statusCode).toBe(400);
+    expect((await app.inject({ method: 'PUT', url: '/api/secrets/shopify', payload: { clientId: 'abc1234567890', clientSecret: 'shpss_TOPSECRET99' } })).statusCode).toBe(204);
+    const s = await app.inject({ method: 'GET', url: '/api/state' });
+    expect(s.json().shopifyConnected).toBe(true);
+    expect(s.body).not.toContain('TOPSECRET');
+  });
+
   test('test connection returns the shop name or the error', async () => {
     expect((await post(setup({ shopify: shopify() }).app, '/api/shopify/test')).json()).toEqual({ shopName: 'PawsEase' });
     const bad = await post(setup({ shopify: shopify({ shopName: async () => { throw new Error('Shopify rejected the access token'); } }) }).app, '/api/shopify/test');

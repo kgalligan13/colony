@@ -16,7 +16,7 @@ export function fillSettings(s: UiState) {
   if (s.etsy.shopId) $<HTMLInputElement>('etsy-shop').value = String(s.etsy.shopId);
   if (s.etsy.taxonomyId) $<HTMLInputElement>('etsy-tax').value = String(s.etsy.taxonomyId);
   const sh = s.settings.shopify;
-  $('shopify-status').textContent = s.shopifyConnected ? 'A Shopify token is saved. Paste a new one to replace it.' : 'Not connected yet. Follow the steps below.';
+  $('shopify-status').textContent = s.shopifyConnected ? 'Shopify sign-in details are saved. Paste new ones to replace them.' : 'Not connected yet. Follow the steps below.';
   $<HTMLInputElement>('shopify-domain').value = sh.domain;
   $<HTMLInputElement>('shopify-niche').value = sh.niche;
   $<HTMLInputElement>('shopify-tags').value = sh.tagAllowlist.join(', ');
@@ -49,7 +49,10 @@ export function wireSettings(refresh: () => Promise<void>) {
     try { const r = await api.importSales(await f.text()); toast(`Imported ${r.added} new sale${r.added === 1 ? '' : 's'}`); } catch (err) { toast((err as Error).message); }
     (e.target as HTMLInputElement).value = '';
   };
-  $('shopify-save').onclick = guard(async () => { const i = $<HTMLInputElement>('shopify-token'); await api.saveShopifyToken(i.value.trim()); i.value = ''; }, 'Shopify token saved');
+  $('shopify-save').onclick = guard(async () => {
+    const id = $<HTMLInputElement>('shopify-client-id'), secret = $<HTMLInputElement>('shopify-client-secret');
+    await api.saveShopifyClient(id.value.trim(), secret.value.trim()); id.value = ''; secret.value = '';
+  }, 'Saved. Now press Test connection.');
   $('shopify-test').onclick = async () => { try { const r = await api.testShopify(); toast(`Connected to ${r.shopName}`); } catch (e) { toast((e as Error).message); } };
   $('shopify-settings-save').onclick = guard(() => api.saveSettings({ shopify: {
     domain: $<HTMLInputElement>('shopify-domain').value.trim().toLowerCase(),
